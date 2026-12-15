@@ -89,6 +89,13 @@ code copied/adapted from pm (`plugins/libvirt`, `wit/plugin.wit`, `encoder`).
   - **KeepassXC can't save nor open any database**: KeepassXC, and possibly other apps, doesn't play nice with xdg-desktop-portal file access model. This is being tracked in [#2](https://github.com/flatkvm/flatkvm/issues/2).
 
  
+# Line limit
+
+No source file may pass 200 lines. `bun tools/check-lines/check-lines.ts` fails a
+new file over the limit, and `src/main.rs`, which is listed in
+`tools/check-lines/line-limit.json`, if it grows. After splitting it by purpose,
+run it with `--update` to write the shorter length down.
+
 # Installing
 ## Fedora
  
