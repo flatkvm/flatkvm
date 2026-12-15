@@ -1,0 +1,59 @@
+name: End to end
+
+# Boots a real guest under KVM and runs a real Flatpak app in it, in both of
+# flatkvm's modes. GitHub's ubuntu runners expose /dev/kvm.
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: rustup toolchain install 1.96 --profile minimal && rustup default 1.96
+      - name: Install what builds flatkvm, and what runs it
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libdbus-1-dev libudev-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev pkg-config \
+            libvirt-daemon-system libvirt-clients qemu-system-x86 qemu-utils ovmf \
+            debootstrap debian-archive-keyring gdisk dosfstools e2fsprogs \
+            flatpak xvfb dbus-x11 xdg-user-dirs
+      - name: Make KVM and vsock usable
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo modprobe vhost_vsock
+          ls -l /dev/kvm /dev/vhost-vsock
+      - name: Start libvirtd, with QEMU as root so it can read the test's files
+        run: |
+          sudo sed -i 's/^#\?user = .*/user = "root"/; s/^#\?group = .*/group = "root"/; s/^#\?security_driver = .*/security_driver = "none"/' /etc/libvirt/qemu.conf
+          sudo grep -E '^(user|group|security_driver)' /etc/libvirt/qemu.conf
+          sudo systemctl restart libvirtd
+          sudo virsh --connect qemu:///system version
+      - run: cargo build --locked
+      - run: tests/e2e/build-agent.sh "$RUNNER_TEMP/agent"
+      - name: Build the Debian template guest
+        run: sudo tests/e2e/make-template.sh "$RUNNER_TEMP/template.qcow2" "$RUNNER_TEMP/agent/flatkvm-agent"
+      - name: Install the test app
+        run: sudo tests/e2e/build-test-app.sh
+      - name: flatkvm run, Debian template
+        run: sudo FLATKVM="$PWD/target/debug/flatkvm" tests/e2e/run-debian.sh "$RUNNER_TEMP/template.qcow2"
+      - name: flatkvm run --losos
+        run: sudo FLATKVM="$PWD/target/debug/flatkvm" tests/e2e/run-losos.sh "$RUNNER_TEMP/template.qcow2"

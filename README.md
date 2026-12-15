@@ -89,6 +89,27 @@ code copied/adapted from pm (`plugins/libvirt`, `wit/plugin.wit`, `encoder`).
   - **KeepassXC can't save nor open any database**: KeepassXC, and possibly other apps, doesn't play nice with xdg-desktop-portal file access model. This is being tracked in [#2](https://github.com/flatkvm/flatkvm/issues/2).
 
  
+# Line limit
+
+No source file may pass 200 lines. `bun tools/check-lines/check-lines.ts` fails a
+new file over the limit, and `src/main.rs`, which is listed in
+`tools/check-lines/line-limit.json`, if it grows. After splitting it by purpose,
+run it with `--update` to write the shorter length down.
+
+# Tests and CI
+
+`cargo test` runs the unit tests and the property tests (`tests/properties.rs`
+and `src/losos/recipe/properties.rs`), which use [tear](https://github.com/anomalyco/tear):
+they generate many inputs, shrink a failure to the smallest one and print a
+`PBT_REPLAY=...` command that replays it. tear turns on serde's `derive`
+feature, which `qapi-spec` cannot build with, so `vendor/qapi-spec` is a copy
+with that one fix, used through `[patch]`. CI (`.github/workflows/`) also checks
+formatting, clippy, the line limit and the pm plugin, and `e2e.yml` boots a
+real guest under KVM: it builds a Debian template (`tests/e2e/make-template.sh`),
+installs a Flatpak app, runs it with `flatkvm run` and with `flatkvm run
+--losos`, and asserts that the app ran in the guest and that no machine is left.
+`tests/e2e/README.md` says how to run it by hand.
+
 # Installing
 ## Fedora
  

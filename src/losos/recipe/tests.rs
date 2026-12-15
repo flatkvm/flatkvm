@@ -2,7 +2,7 @@ use std::path::Path;
 
 use super::*;
 
-const TEMPLATE: &str = "<domain type='kvm' id='4'>\
+pub(super) const TEMPLATE: &str = "<domain type='kvm' id='4'>\
 <name>flatpak</name><uuid>b68048f8-8f30-4006-a20b-35f4b6eeac4e</uuid>\
 <metadata><pm:machine xmlns:pm='https://losos-project.github.io/xmlns/pm-machine/1'>\
 <pm:label>purple</pm:label><pm:template name='losos-flatpak' digest='ab'/>\

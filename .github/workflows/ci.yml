@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+# Actions are pinned to commits, with the tag beside each: a tag can be moved
+# by whoever controls the action's repository.
+
+# A newer push to a pull request cancels the run already going.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      # 1.96 is what Cargo.toml's rust-version asks for.
+      - run: rustup toolchain install 1.96 --profile minimal --component clippy,rustfmt && rustup default 1.96
+      - run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev libudev-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev pkg-config
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo build --locked
+      - run: cargo test --locked
+
+  # pm-plugin is a workspace of its own: pm loads it as WebAssembly.
+  plugin:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: pm-plugin
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: rustup toolchain install 1.96 --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown && rustup default 1.96
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: ./build.sh
+      - run: test -s dist/libvirt.wasm
+
+  # No source file passes 200 lines, and the ones that do may not grow.
+  line-limit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22 }
+      - run: npm install --global bun@1.4.4
+      - run: bun tools/check-lines/check-lines.ts
+
+  # What the project's code rules ask of clippy: pedantic, perf and
+  # too_many_lines denied, unsafe forbidden. The code predates them and does
+  # not meet them yet, so this reports and does not gate; when it is clean,
+  # drop continue-on-error and it becomes part of `check`.
+  strict-lints:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: rustup toolchain install 1.96 --profile minimal --component clippy && rustup default 1.96
+      - run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev libudev-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev pkg-config
+      - run: cargo clippy --locked --all-targets -- -D clippy::all -D clippy::pedantic -D clippy::perf -D clippy::too_many_lines -F unsafe_code
+
+  # The one check a required status can name: it passes when the ones that
+  # decide a change pass.
+  ci:
+    if: ${{ always() }}
+    needs: [check, plugin, line-limit]
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          test "${{ needs.check.result }}" = success
+          test "${{ needs.plugin.result }}" = success
+          test "${{ needs.line-limit.result }}" = success

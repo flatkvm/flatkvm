@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# flatkvm's original mode: `flatkvm run APP` boots a machine from the Debian
+# template, mounts the host's Flatpak in it, runs the app and, when the app
+# ends, shuts the machine down. Run as root on a host with KVM and libvirtd.
+#
+#   run-debian.sh TEMPLATE.qcow2
+set -euo pipefail
+. "$(dirname "$0")/lib.sh"
+
+template=$(realpath "$1")
+home=$(mktemp -d)
+export HOME=$home
+mkdir -p "$home/Public" "$home/.local/share/flatpak" "$home/.config"
+echo "XDG_PUBLICSHARE_DIR=$home/Public" >"$home/.config/user-dirs.dirs"
+
+step "install the template"
+install -d /usr/share/flatkvm
+install -m644 "$template" /usr/share/flatkvm/template-debian.qcow2
+done_step
+
+step "run $APP"
+# The host side wants an X server (the clipboard) and a session bus
+# (notifications) even when a run uses neither.
+xvfb-run --auto-servernum dbus-run-session -- \
+    "$FLATKVM" run --xkb-layout us --clipboard off --no-audio --no-network \
+    --no-dbus-notifications --public-share "$APP" >"$home/flatkvm.log" 2>&1 &
+pid=$!
+wait_for 120 "the machine $DOMAIN to exist" domain_running "$DOMAIN"
+echo "$DOMAIN is running"
+domains
+done_step
+
+step "wait for the app to end and the machine to go"
+wait_for 600 "flatkvm to exit" bash -c "! kill -0 $pid 2>/dev/null"
+wait "$pid" || { cat "$home/flatkvm.log"; fail "flatkvm exited with an error"; }
+cat "$home/flatkvm.log"
+done_step
+
+step "check what happened"
+[ -f "$home/Public/ran.txt" ] || fail "the app left no mark: it did not run"
+cat "$home/Public/ran.txt"
+grep -q 'host=flatkvm-guest' "$home/Public/ran.txt" || fail "the app did not run in the guest"
+if grep -q "host=$(hostname)" "$home/Public/ran.txt"; then fail "the app ran on the host"; fi
+if domains | grep -q "^flatkvm-"; then fail "a machine is left: $(domains | tr '\n' ' ')"; fi
+[ ! -e "$home/.var/run/flatkvm/$APP" ] || fail "the machine's working directory is left"
+done_step
+echo "debian mode: ok"

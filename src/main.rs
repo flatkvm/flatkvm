@@ -128,14 +128,11 @@ fn verify_flatpak_app(app: &str, usermode: bool) -> Result<(), ()> {
         .stderr(Stdio::null())
         .status()
         .map_err(|err| {
-            error!("can't execute flatpak: {}", err.to_string());
+            error!("can't execute flatpak: {}", err);
             exit(-1);
         })?;
 
-    let exit_code = match exit_status.code() {
-        Some(code) => code,
-        None => -1,
-    };
+    let exit_code = exit_status.code().unwrap_or(-1);
 
     if exit_code == 0 { Ok(()) } else { Err(()) }
 }
@@ -145,7 +142,7 @@ fn get_keyboard_layout() -> Result<String, ()> {
         .arg("-query")
         .output()
         .map_err(|err| {
-            error!("can't execute setxkbmap: {}", err.to_string());
+            error!("can't execute setxkbmap: {}", err);
             exit(-1);
         })?;
 
