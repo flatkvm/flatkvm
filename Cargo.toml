@@ -13,6 +13,7 @@ dbus = "=0.6.4"
 env_logger = "0.11"
 log = "0.4"
 regex = "1"
+roxmltree = "0.21.1"
 
 # The client for libvirt's own protocol that derisk's Machines use, so this
 # needs no virsh and links no libvirt.
