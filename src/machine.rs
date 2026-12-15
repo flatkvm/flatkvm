@@ -135,7 +135,10 @@ impl Machine {
     /// defined is forgotten when it stops, so asking after it then fails,
     /// which is the same answer.
     pub fn has_exited(&self) -> bool {
-        !self.connection.domain_is_active(&self.domain).unwrap_or(false)
+        !self
+            .connection
+            .domain_is_active(&self.domain)
+            .unwrap_or(false)
     }
 
     /// Remove transient artifacts for this machine's working directory.
