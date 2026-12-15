@@ -98,7 +98,12 @@ run it with `--update` to write the shorter length down.
 
 # Tests and CI
 
-`cargo test` runs the unit tests. CI (`.github/workflows/`) also checks
+`cargo test` runs the unit tests and the property tests (`tests/properties.rs`
+and `src/losos/recipe/properties.rs`), which use [tear](https://github.com/anomalyco/tear):
+they generate many inputs, shrink a failure to the smallest one and print a
+`PBT_REPLAY=...` command that replays it. tear turns on serde's `derive`
+feature, which `qapi-spec` cannot build with, so `vendor/qapi-spec` is a copy
+with that one fix, used through `[patch]`. CI (`.github/workflows/`) also checks
 formatting, clippy, the line limit and the pm plugin, and `e2e.yml` boots a
 real guest under KVM: it builds a Debian template (`tests/e2e/make-template.sh`),
 installs a Flatpak app, runs it with `flatkvm run` and with `flatkvm run

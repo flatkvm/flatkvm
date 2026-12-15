@@ -160,6 +160,7 @@ dependencies = [
  "log",
  "regex",
  "roxmltree",
+ "tear-pbt",
  "x11-clipboard 0.3.1 (git+https://github.com/flatkvm/x11-clipboard?rev=6c7cbc006fb86fa2e2c7a8da2345115606fe3f6b)",
 ]
 
@@ -331,11 +332,9 @@ dependencies = [
 [[package]]
 name = "qapi-spec"
 version = "0.2.2"
-source = "git+https://github.com/flatkvm/qapi-rs#96288ae523eafe99e5ed0ab45e56369789c84aca"
 dependencies = [
  "base64",
  "serde",
- "serde_derive",
  "serde_json",
 ]
 
@@ -399,6 +398,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4148590afebada386688f18773da617792bf2ef03ffc1e4cbd2b1d45b023e0ba"
 dependencies = [
  "serde_core",
+ "serde_derive",
 ]
 
 [[package]]
@@ -455,6 +455,35 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "tear-pbt"
+version = "0.1.0"
+source = "git+https://github.com/anomalyco/tear?rev=f6e11ec5668776ddc5a77c1cb50226e0289e1f50#f6e11ec5668776ddc5a77c1cb50226e0289e1f50"
+dependencies = [
+ "serde_json",
+ "tear-pbt-core",
+ "tear-pbt-macros",
+]
+
+[[package]]
+name = "tear-pbt-core"
+version = "0.1.0"
+source = "git+https://github.com/anomalyco/tear?rev=f6e11ec5668776ddc5a77c1cb50226e0289e1f50#f6e11ec5668776ddc5a77c1cb50226e0289e1f50"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "tear-pbt-macros"
+version = "0.1.0"
+source = "git+https://github.com/anomalyco/tear?rev=f6e11ec5668776ddc5a77c1cb50226e0289e1f50#f6e11ec5668776ddc5a77c1cb50226e0289e1f50"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn",
 ]
 
 [[package]]

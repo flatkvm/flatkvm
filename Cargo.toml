@@ -22,6 +22,16 @@ derisk-libvirt = { git = "https://github.com/losos-project/derisk", rev = "73e59
 flatkvm-qemu = { git = "https://github.com/flatkvm/flatkvm-qemu", rev = "9f09bc3259ebbfa78029b43a2b7f6b48b0971645" }
 x11-clipboard = { git = "https://github.com/flatkvm/x11-clipboard", rev = "6c7cbc006fb86fa2e2c7a8da2345115606fe3f6b" }
 
+[dev-dependencies]
+# Property tests that shrink a failure to the smallest input and print a token
+# that replays it (tests/properties.rs).
+tear-pbt = { git = "https://github.com/anomalyco/tear", rev = "f6e11ec5668776ddc5a77c1cb50226e0289e1f50" }
+
+# tear-pbt turns on serde's `derive` feature, which stops qapi-spec compiling;
+# vendor/qapi-spec/README.md says what is changed.
+[patch."https://github.com/flatkvm/qapi-rs"]
+qapi-spec = { path = "vendor/qapi-spec" }
+
 [workspace]
 members = ["."]
 exclude = ["pm-plugin"]

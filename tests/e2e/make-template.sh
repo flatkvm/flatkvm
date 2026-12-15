@@ -15,8 +15,13 @@ mnt=$work/root
 dev=
 
 cleanup() {
-    umount --recursive "$mnt" 2>/dev/null || true
-    [ -z "$dev" ] || losetup --detach "$dev" || true
+    # What was bound into the chroot goes first, and is slaved so that
+    # unmounting it here cannot unmount it on the host.
+    if findmnt --noheadings "$mnt" >/dev/null 2>&1; then
+        umount --recursive "$mnt"
+    fi
+    [ -z "$dev" ] || losetup --detach "$dev"
+    dev=
 }
 trap cleanup EXIT
 
@@ -39,12 +44,16 @@ debootstrap --variant=minbase --include="$packages" bookworm "$mnt" http://deb.d
 
 install -m755 "$agent" "$mnt/usr/local/bin/flatkvm-agent"
 cp --recursive "$here/guest" "$mnt/tmp/guest"
-for fs in dev proc sys; do mount --rbind "/$fs" "$mnt/$fs"; done
+for fs in dev proc sys; do
+    mount --rbind "/$fs" "$mnt/$fs"
+    mount --make-rslave "$mnt/$fs"
+done
 chroot "$mnt" /bin/bash /tmp/guest/setup.sh
 rm --recursive "$mnt/tmp/guest"
 
 cleanup
-dev=
 qemu-img convert -O qcow2 "$raw" "$out"
+# Nothing is mounted under $work any more, so this cannot reach the host.
+! findmnt --noheadings --submounts "$mnt" >/dev/null 2>&1 || { echo "still mounted: $mnt" >&2; exit 1; }
 rm --recursive --force "$work"
 echo "template: $out"
