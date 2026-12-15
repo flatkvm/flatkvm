@@ -5,7 +5,7 @@ authors = ["Sergio Lopez <slp@sinrega.org>"]
 edition = "2024"
 license = "GPL-3.0-or-later"
 description = "Run a Flatpak app isolated in a per-app KVM virtual machine, via libvirt"
-rust-version = "1.85"
+rust-version = "1.96"
 
 [dependencies]
 clap = { version = "4", features = ["cargo"] }
@@ -13,6 +13,10 @@ dbus = "=0.6.4"
 env_logger = "0.11"
 log = "0.4"
 regex = "1"
+
+# The client for libvirt's own protocol that derisk's Machines use, so this
+# needs no virsh and links no libvirt.
+derisk-libvirt = { git = "https://github.com/losos-project/derisk", rev = "1805ad80fa44eab755ffc1c98032328c4382f1cb" }
 
 flatkvm-qemu = { git = "https://github.com/flatkvm/flatkvm-qemu", rev = "9f09bc3259ebbfa78029b43a2b7f6b48b0971645" }
 x11-clipboard = { git = "https://github.com/flatkvm/x11-clipboard", rev = "6c7cbc006fb86fa2e2c7a8da2345115606fe3f6b" }

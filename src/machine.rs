@@ -15,14 +15,19 @@
 //! along with this program. If not, see <http://www.gnu.org/licenses/>.
 //!
 //! Launching and tearing down a per-app virtual machine through libvirt's
-//! `virsh`, on the LosOS control plane (`qemu:///system` by default; whatever
-//! `LIBVIRT_DEFAULT_URI` names). No QEMU child process is spawned and no QMP
+//! own protocol on the LosOS control plane (`qemu:///system`), spoken by
+//! `derisk-libvirt`, the client derisk's Machines use. Nothing runs `virsh`,
+//! nothing links `libvirt.so`, no QEMU child process is spawned and no QMP
 //! socket is opened by this crate; libvirt owns the hypervisor process.
+//!
+//! The machine is never defined: libvirt knows it only while it runs, and
+//! destroys it if this process dies.
 
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use derisk_libvirt::{Connection, Domain, Start};
 use flatkvm_qemu::runner::QemuSharedDir;
 
 /// The flatkvm agent's virtio-serial port name, relayed by libvirt as a host
@@ -66,6 +71,10 @@ pub struct MachineConfig {
 pub struct Machine {
     name: String,
     work_dir: PathBuf,
+    /// The connection the machine was started on; closing it destroys the
+    /// machine, so it lives as long as the machine does.
+    connection: Connection,
+    domain: Domain,
 }
 
 impl Machine {
@@ -94,14 +103,16 @@ impl Machine {
         )?;
 
         let xml = domain_xml(config, &root_overlay, shared_dirs);
-        let xml_path = config.work_dir.join("domain.xml");
-        std::fs::write(&xml_path, &xml)?;
-
-        run_checked("virsh", &["-q", "create", &xml_path.to_string_lossy()])?;
+        let connection = Connection::open(false).map_err(io::Error::other)?;
+        let domain = connection
+            .domain_create_xml(&xml, Start::AUTODESTROY)
+            .map_err(io::Error::other)?;
 
         Ok(Machine {
             name: config.name.clone(),
             work_dir: config.work_dir.clone(),
+            connection,
+            domain,
         })
     }
 
@@ -112,37 +123,19 @@ impl Machine {
 
     /// Ask libvirt to shut the guest down gracefully (ACPI), as QMP `system_powerdown` did.
     pub fn shutdown(&self) {
-        let _ = Command::new("virsh")
-            .args(["-q", "shutdown", &self.name])
-            .status();
+        let _ = self.connection.domain_shutdown(&self.domain);
     }
 
     /// Force-destroy the domain (QMP `quit` equivalent).
     pub fn destroy(&self) {
-        let _ = Command::new("virsh")
-            .args(["-q", "destroy", &self.name])
-            .status();
+        let _ = self.connection.domain_destroy(&self.domain);
     }
 
-    /// Current `virsh domstate` text, or `None` when the domain is gone.
-    pub fn state(&self) -> Option<String> {
-        let output = Command::new("virsh")
-            .args(["domstate", &self.name])
-            .output()
-            .ok()?;
-        if !output.status.success() {
-            return None;
-        }
-        let s = String::from_utf8_lossy(&output.stdout).trim().to_string();
-        if s.is_empty() { None } else { Some(s) }
-    }
-
-    /// True once libvirt no longer lists the domain as running.
+    /// True once libvirt no longer has the domain running. A machine nobody
+    /// defined is forgotten when it stops, so asking after it then fails,
+    /// which is the same answer.
     pub fn has_exited(&self) -> bool {
-        match self.state() {
-            None => true,
-            Some(s) => s == "shut off" || s == "shutoff",
-        }
+        !self.connection.domain_is_active(&self.domain).unwrap_or(false)
     }
 
     /// Remove transient artifacts for this machine's working directory.
