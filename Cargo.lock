@@ -123,7 +123,7 @@ dependencies = [
 [[package]]
 name = "derisk-libvirt"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/derisk?rev=1805ad80fa44eab755ffc1c98032328c4382f1cb#1805ad80fa44eab755ffc1c98032328c4382f1cb"
+source = "git+https://github.com/losos-project/derisk?rev=73e5940c472ae4485c328de45a80df7f4b726490#73e5940c472ae4485c328de45a80df7f4b726490"
 
 [[package]]
 name = "env_filter"
@@ -159,6 +159,7 @@ dependencies = [
  "flatkvm-qemu",
  "log",
  "regex",
+ "roxmltree",
  "x11-clipboard 0.3.1 (git+https://github.com/flatkvm/x11-clipboard?rev=6c7cbc006fb86fa2e2c7a8da2345115606fe3f6b)",
 ]
 
@@ -375,6 +376,15 @@ name = "regex-syntax"
 version = "0.8.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
+
+[[package]]
+name = "roxmltree"
+version = "0.21.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4a9cd7b33b8883867a277a43930e18c9ba8a6e0c4950fddc95e4bab50609787a"
+dependencies = [
+ "memchr",
+]
 
 [[package]]
 name = "safemem"

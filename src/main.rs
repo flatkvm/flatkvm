@@ -48,6 +48,7 @@ use flatkvm_qemu::dbus_notifications::DbusNotification;
 use flatkvm_qemu::runner::{QemuSharedDir, QemuSharedDirType};
 
 use flatkvm::dbus_listener;
+use flatkvm::losos::Losos;
 use flatkvm::machine;
 use flatkvm::message;
 
@@ -191,6 +192,12 @@ fn build_cli() -> ClapCommand {
                 .about("Runs an already created flatpak KVM Guest")
                 .arg(Arg::new("app").required(true))
                 .arg(
+                    Arg::new("losos")
+                        .long("losos")
+                        .help("Run the app in a copy of LosOS's Flatpak machine, with Wayland windows")
+                        .action(ArgAction::SetTrue),
+                )
+                .arg(
                     Arg::new("user")
                         .long("user")
                         .help("Work on user installations")
@@ -301,6 +308,12 @@ fn main() {
         let pulse_client = run_args.get_flag("pulse-client");
         let appname = run_args.get_one::<String>("app").expect("missing argument");
         let app = machine::sanitize_app_id(appname);
+
+        // LosOS's own mode: the app is installed in the Flatpak machine,
+        // not on this host, so nothing below applies to it.
+        if run_args.get_flag("losos") {
+            exit(Losos::run(&app));
+        }
 
         if verify_flatpak_app(&app, usermode).is_err() {
             error!("can't find flatpak app: {}", app);

@@ -116,3 +116,29 @@ flatkvm run org.mozilla.FirefoxNightly
 Despite its young age, flatkvm is already quite complex with four different components ([flatkvm](https://github.com/flatkvm/flatkvm), [flatkvm-agent](https://github.com/flatkvm/flatkvm-agent), [flatkvm-linux](https://github.com/flatkvm/flatkvm-linux) and [flatkvm-template-debian](https://github.com/flatkvm/flatkvm-template-debian)) interacting between them. Being honest, porting, packaging and testing it for every distro requires an amount of time I don't currently have, so I'm focusing on Fedora.
 
 Or course, if you want to volunteer to port and maintain flatkvm for another distro, you'll be more than welcome! ;-)
+
+## LosOS mode: `flatkvm run --losos <app>`
+
+Beside the Debian template's mode, which is unchanged. The app is installed in
+LosOS's Flatpak machine, and `--losos` runs it in a copy of that machine instead
+of the host or the Debian template:
+
+- libvirt's description of the Flatpak machine (the one made from the
+  `losos-flatpak` template, which has to be off) is copied and changed only
+  where it must differ: a new name and no UUID, a disposable disk on top of the
+  machine's, a private disk for the app, and a vsock address libvirt picks. It
+  boots the way pm made the template boot.
+- The copy is started with `virDomainCreateXML` and the autodestroy flag, so it
+  is never defined, and libvirt pulls its plug if flatkvm dies.
+- The guest runs `losos-guest-run --wait --private <disk> <app>`: the private
+  disk becomes the app's folder under `~/.var/app`, the app starts in the user's
+  manager and the command returns when the app ends. flatkvm then shuts the
+  machine down. The private disk, `/var/lib/flatkvm/<uid>/<app>.private.qcow2`,
+  is all that outlives a run.
+- The windows reach the desktop as any machine's do, through the guest's
+  waypipe and derisk's vsock gate. There is no clipboard bridge or D-Bus
+  relay in this mode yet.
+
+The folder `/var/lib/flatkvm` has to exist as a sticky, world-writable folder
+(like `/tmp`) so QEMU, which runs as another user, can read the disks; each
+person gets a folder in it that only they can write. A NixOS module makes it.
