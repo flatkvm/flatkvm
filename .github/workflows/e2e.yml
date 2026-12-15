@@ -44,7 +44,7 @@ jobs:
       - name: Start libvirtd, with QEMU as root so it can read the test's files
         run: |
           sudo sed -i 's/^#\?user = .*/user = "root"/; s/^#\?group = .*/group = "root"/; s/^#\?security_driver = .*/security_driver = "none"/' /etc/libvirt/qemu.conf
-          grep -E '^(user|group|security_driver)' /etc/libvirt/qemu.conf
+          sudo grep -E '^(user|group|security_driver)' /etc/libvirt/qemu.conf
           sudo systemctl restart libvirtd
           sudo virsh --connect qemu:///system version
       - run: cargo build --locked
