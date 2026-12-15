@@ -29,8 +29,11 @@ clean. See `docs/pm-plugin.md`.
 
 **Host refactor.** `flatkvm run` no longer spawns `qemu-system-x86_64` and no
 longer opens a QMP socket. It creates a **per-app auto-managed machine** on
-libvirt (`virsh`, `qemu:///system`, pm-compatible domain shape) named
-`flatkvm-<app-id>`, then talks to the guest over the **vsock guest-agent
+libvirt (`qemu:///system`, pm-compatible domain shape) named
+`flatkvm-<app-id>`, spoken to in libvirt's own protocol through
+`derisk-libvirt`, the client derisk's Machines use, so there is no `virsh` and
+no `libvirt.so` here. The machine is never defined: libvirt forgets it when it
+stops and destroys it if flatkvm dies, then talks to the guest over the **vsock guest-agent
 channel** libvirt provides (`org.qemu.guest_agent.0`) plus flatkvm's existing
 agent channel (`org.flatkvm.port.0`, virtio-serial relayed to a host Unix
 socket). App-id validation, virtio-9p shares (`/var/lib/flatpak` ro,

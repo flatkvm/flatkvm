@@ -18,7 +18,7 @@
 //!
 //! Each Flatpak app id maps to its own auto-managed machine; creation, start,
 //! shutdown and teardown happen invisibly through libvirt's control plane
-//! (`virsh`, `qemu:///system` by default). No QEMU child process is spawned
+//! (`qemu:///system`, through `derisk-libvirt`). No QEMU child process is spawned
 //! and no QMP socket is opened here.
 
 use std::collections::HashMap;

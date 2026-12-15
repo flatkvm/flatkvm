@@ -121,6 +121,11 @@ dependencies = [
 ]
 
 [[package]]
+name = "derisk-libvirt"
+version = "0.1.0"
+source = "git+https://github.com/losos-project/derisk?rev=1805ad80fa44eab755ffc1c98032328c4382f1cb#1805ad80fa44eab755ffc1c98032328c4382f1cb"
+
+[[package]]
 name = "env_filter"
 version = "2.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -149,6 +154,7 @@ version = "0.1.6"
 dependencies = [
  "clap",
  "dbus",
+ "derisk-libvirt",
  "env_logger",
  "flatkvm-qemu",
  "log",
