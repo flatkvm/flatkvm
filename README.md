@@ -96,6 +96,15 @@ new file over the limit, and `src/main.rs`, which is listed in
 `tools/check-lines/line-limit.json`, if it grows. After splitting it by purpose,
 run it with `--update` to write the shorter length down.
 
+# Tests and CI
+
+`cargo test` runs the unit tests. CI (`.github/workflows/`) also checks
+formatting, clippy, the line limit and the pm plugin, and `e2e.yml` boots a
+real guest under KVM: it builds a Debian template (`tests/e2e/make-template.sh`),
+installs a Flatpak app, runs it with `flatkvm run` and with `flatkvm run
+--losos`, and asserts that the app ran in the guest and that no machine is left.
+`tests/e2e/README.md` says how to run it by hand.
+
 # Installing
 ## Fedora
  

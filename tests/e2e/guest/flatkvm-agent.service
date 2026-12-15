@@ -1,0 +1,14 @@
+[Unit]
+Description=flatkvm's agent, which mounts and runs what the host asks
+After=flatkvm-x11.service
+Requires=flatkvm-x11.service
+
+[Service]
+User=flatkvm
+Environment=HOME=/home/flatkvm DISPLAY=:0 XDG_RUNTIME_DIR=/run/user/1000
+ExecStartPre=+/usr/bin/install -d -o flatkvm -g flatkvm -m 0700 /run/user/1000
+ExecStart=/usr/bin/dbus-run-session -- /usr/local/bin/flatkvm-agent --vsock /dev/virtio-ports/org.flatkvm.port.0
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

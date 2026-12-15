@@ -26,19 +26,15 @@ pub fn handle_dbus_notifications(sender: Sender<Message>) {
     c.add_match(&mstr).unwrap();
 
     loop {
-        match c.iter(-1).next() {
-            Some(ConnectionItem::Signal(msg)) => {
-                if let Some(nc) = OrgFreedesktopNotificationsNotificationClosed::from_message(&msg)
-                {
-                    sender
-                        .send(Message::DbusNotificationClosed(DbusNotificationClosed {
-                            id: nc.id,
-                            reason: nc.reason,
-                        }))
-                        .unwrap();
-                }
-            }
-            _ => (),
+        if let Some(ConnectionItem::Signal(msg)) = c.iter(-1).next()
+            && let Some(nc) = OrgFreedesktopNotificationsNotificationClosed::from_message(&msg)
+        {
+            sender
+                .send(Message::DbusNotificationClosed(DbusNotificationClosed {
+                    id: nc.id,
+                    reason: nc.reason,
+                }))
+                .unwrap();
         }
     }
 }

@@ -1,0 +1,23 @@
+#!/bin/sh
+# Stands in for LosOS's guest launcher, which `flatkvm run --losos` starts:
+#
+#   losos-guest-run --wait --private DEVICE APP
+#
+# The real one comes with the LosOS image. This one runs the app the way
+# the Debian template does, with Flatpak from the host's share, and keeps
+# the app's files on the private disk.
+set -eu
+
+[ "$1" = --wait ] && shift
+[ "$1" = --private ] && { private=$2; shift 2; }
+app=$1
+
+mkdir -p /var/lib/flatpak /mnt/private /mnt/out
+mount -t 9p -o trans=virtio,version=9p2000.L,ro flatpak /var/lib/flatpak
+mount -t 9p -o trans=virtio,version=9p2000.L out /mnt/out
+blkid "$private" >/dev/null 2>&1 || mkfs.ext4 -q "$private"
+mount "$private" /mnt/private
+chown flatkvm:flatkvm /mnt/private
+
+exec runuser -u flatkvm -- env DISPLAY=:0 XDG_RUNTIME_DIR=/run/user/1000 \
+    flatpak run --filesystem=/mnt/private --filesystem=/mnt/out "$app"

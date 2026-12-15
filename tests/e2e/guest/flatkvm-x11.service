@@ -1,0 +1,10 @@
+[Unit]
+Description=The X server flatkvm's apps draw on
+
+[Service]
+User=flatkvm
+ExecStart=/usr/bin/Xvfb :0 -screen 0 1280x800x24
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

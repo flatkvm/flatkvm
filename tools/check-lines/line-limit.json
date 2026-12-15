@@ -1,3 +1,6 @@
 {
-  "src/main.rs": 587
+  "pm-plugin/src/machines.rs": 567,
+  "pm-plugin/wit/plugin.wit": 635,
+  "src/machine.rs": 321,
+  "src/main.rs": 672
 }
