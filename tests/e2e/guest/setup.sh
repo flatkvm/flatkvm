@@ -30,16 +30,17 @@ sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=0/' /etc/default/grub
 sed -i 's|^GRUB_CMDLINE_LINUX=.*|GRUB_CMDLINE_LINUX="console=ttyS0 net.ifnames=0"|' /etc/default/grub
 grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable --no-nvram
 update-grub
-# A chroot on a loop device cannot always tell grub-install where the root
-# is, which leaves GRUB at its prompt. This stub on the ESP finds the root by
-# its label and hands over to the config update-grub wrote.
-mkdir -p /boot/efi/EFI/BOOT /boot/efi/EFI/debian
-cat >/boot/efi/EFI/BOOT/grub.cfg <<'STUB'
-insmod part_gpt
-insmod ext2
+# A chroot on a loop device cannot tell grub-install where the root is, which
+# leaves GRUB at its prompt with no config. So the removable image is built
+# again with a config of its own, which finds the root by label.
+cat >/tmp/embedded.cfg <<'EMBEDDED'
 search --no-floppy --label flatkvm-root --set=root
 set prefix=($root)/boot/grub
 configfile $prefix/grub.cfg
-STUB
-cp /boot/efi/EFI/BOOT/grub.cfg /boot/efi/EFI/debian/grub.cfg
+EMBEDDED
+grub-mkimage --format=x86_64-efi --output=/boot/efi/EFI/BOOT/BOOTX64.EFI \
+    --prefix=/boot/grub --config=/tmp/embedded.cfg \
+    part_gpt fat ext2 normal configfile search search_label linux echo serial \
+    terminal all_video efi_gop gzio
+rm /tmp/embedded.cfg
 apt-get clean
