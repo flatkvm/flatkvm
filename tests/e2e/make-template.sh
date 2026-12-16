@@ -50,6 +50,12 @@ for fs in dev proc sys; do
 done
 chroot "$mnt" /bin/bash /tmp/guest/setup.sh
 rm --recursive "$mnt/tmp/guest"
+# The kernel and initramfs go beside the image, for a machine that boots them
+# directly: there is no firmware to depend on, and GRUB, which CI's template
+# could not make find its config, is not in the way.
+cp "$mnt"/boot/vmlinuz-* "${out%.qcow2}.vmlinuz"
+cp "$mnt"/boot/initrd.img-* "${out%.qcow2}.initrd"
+chmod 644 "${out%.qcow2}.vmlinuz" "${out%.qcow2}.initrd"
 
 cleanup
 qemu-img convert -O qcow2 "$raw" "$out"

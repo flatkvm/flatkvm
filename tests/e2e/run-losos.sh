@@ -17,6 +17,8 @@ mkdir -p "$out"
 # The app runs as an ordinary user in the guest and writes here.
 chmod 1777 "$out"
 install -m644 "$template" "$state/losos-flatpak.qcow2"
+install -m644 "${template%.qcow2}.vmlinuz" "$state/losos-flatpak.vmlinuz"
+install -m644 "${template%.qcow2}.initrd" "$state/losos-flatpak.initrd"
 rm -f "$out/ran.txt" "$state/serial.log"
 
 # Without KVM the machine is emulated, as flatkvm's copy of it is; without a
@@ -40,14 +42,11 @@ virsh --connect qemu:///system define /dev/stdin <<XML
   </metadata>
   <memory unit='MiB'>1536</memory>
   <vcpu>2</vcpu>
-  <os firmware='efi'>
+  <os>
     <type arch='x86_64' machine='q35'>hvm</type>
-    <!-- The test template boots from an unsigned GRUB, which firmware with
-         Secure Boot's keys enrolled (libvirt's pick on Ubuntu) refuses. -->
-    <firmware>
-      <feature enabled='no' name='enrolled-keys'/>
-      <feature enabled='no' name='secure-boot'/>
-    </firmware>
+    <kernel>$state/losos-flatpak.vmlinuz</kernel>
+    <initrd>$state/losos-flatpak.initrd</initrd>
+    <cmdline>root=LABEL=flatkvm-root rw console=ttyS0 net.ifnames=0</cmdline>
   </os>
   <features><acpi/><apic/></features>
   $cpu
