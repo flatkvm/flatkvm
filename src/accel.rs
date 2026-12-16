@@ -15,12 +15,14 @@ pub enum Accel {
 impl Accel {
     /// KVM when `/dev/kvm` exists, TCG when not. `FLATKVM_ACCEL=tcg` or
     /// `kvm` decides instead, for testing the other way.
+    #[must_use]
     pub fn detect() -> Accel {
         let forced = env::var("FLATKVM_ACCEL").ok();
         Accel::choose(forced.as_deref(), Path::new("/dev/kvm").exists())
     }
 
     /// The choice, given what was forced and whether the host has KVM.
+    #[must_use]
     pub fn choose(forced: Option<&str>, kvm_present: bool) -> Accel {
         match forced {
             Some("tcg") => Accel::Tcg,
@@ -31,6 +33,7 @@ impl Accel {
     }
 
     /// The `type` libvirt gives a `<domain>` that runs this way.
+    #[must_use]
     pub fn domain_type(self) -> &'static str {
         match self {
             Accel::Kvm => "kvm",
@@ -40,6 +43,7 @@ impl Accel {
 
     /// The `<cpu>` element: the host's own CPU under KVM, and the most
     /// capable one QEMU emulates under TCG, which cannot pass a host's on.
+    #[must_use]
     pub fn cpu(self) -> &'static str {
         match self {
             Accel::Kvm => "<cpu mode='host-passthrough'/>",
@@ -48,6 +52,7 @@ impl Accel {
     }
 
     /// How many times longer than on KVM a boot is given.
+    #[must_use]
     pub fn patience(self) -> u32 {
         match self {
             Accel::Kvm => 1,

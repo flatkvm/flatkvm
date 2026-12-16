@@ -39,6 +39,9 @@ impl Run {
     /// A run of this Flatpak app, whose ID is what Flatpak spells one as:
     /// letters, digits, dots, dashes and underscores. It ends up in a
     /// machine's name and a file's, so nothing else gets through.
+    ///
+    /// # Errors
+    /// When `app` is not a Flatpak app ID.
     pub fn new(app: &str) -> Result<Run> {
         let fine = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_');
         if app.is_empty() || app.len() > 100 || !app.chars().all(fine) || app.starts_with('.') {
@@ -50,6 +53,9 @@ impl Run {
     }
 
     /// Does it, and returns when the app has ended and its machine is gone.
+    ///
+    /// # Errors
+    /// When libvirt, the template, the disks or the app's run fail.
     pub fn execute(self) -> Result<()> {
         let connection = Connection::open(false)?;
         let template = Template::find(&connection)?;

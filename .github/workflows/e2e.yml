@@ -55,5 +55,8 @@ jobs:
         run: sudo tests/e2e/build-test-app.sh
       - name: flatkvm run, Debian template
         run: sudo FLATKVM="$PWD/target/debug/flatkvm" tests/e2e/run-debian.sh "$RUNNER_TEMP/template.qcow2"
+      # Not skipped when the Debian run above fails: the two modes are
+      # independent, and a red first run must not hide the second.
       - name: flatkvm run --losos
+        if: ${{ !cancelled() }}
         run: sudo FLATKVM="$PWD/target/debug/flatkvm" tests/e2e/run-losos.sh "$RUNNER_TEMP/template.qcow2"
