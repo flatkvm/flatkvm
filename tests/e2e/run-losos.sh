@@ -17,7 +17,7 @@ mkdir -p "$out"
 # The app runs as an ordinary user in the guest and writes here.
 chmod 1777 "$out"
 install -m644 "$template" "$state/losos-flatpak.qcow2"
-rm -f "$out/ran.txt"
+rm -f "$out/ran.txt" "$state/serial.log"
 
 # Without KVM the machine is emulated, as flatkvm's copy of it is; without a
 # vhost-vsock device it has no vsock (only windows reaching a desktop use it).
@@ -40,7 +40,15 @@ virsh --connect qemu:///system define /dev/stdin <<XML
   </metadata>
   <memory unit='MiB'>1536</memory>
   <vcpu>2</vcpu>
-  <os firmware='efi'><type arch='x86_64' machine='q35'>hvm</type></os>
+  <os firmware='efi'>
+    <type arch='x86_64' machine='q35'>hvm</type>
+    <!-- The test template boots from an unsigned GRUB, which firmware with
+         Secure Boot's keys enrolled (libvirt's pick on Ubuntu) refuses. -->
+    <firmware>
+      <feature enabled='no' name='enrolled-keys'/>
+      <feature enabled='no' name='secure-boot'/>
+    </firmware>
+  </os>
   <features><acpi/><apic/></features>
   $cpu
   <on_poweroff>destroy</on_poweroff>
@@ -61,7 +69,7 @@ virsh --connect qemu:///system define /dev/stdin <<XML
     <channel type='unix'><target type='virtio' name='org.qemu.guest_agent.0'/></channel>
     $vsock
     <video><model type='none'/></video>
-    <serial type='pty'><target port='0'/></serial>
+    <serial type='file'><source path='$state/serial.log'/><target port='0'/></serial>
     <console type='pty'/>
     <memballoon model='virtio'/>
   </devices>
