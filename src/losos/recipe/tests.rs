@@ -21,6 +21,7 @@ fn recipe() -> Recipe<'static> {
         name: "flatkvm-org.example.App-1",
         root: Path::new("/run/flatkvm/root.qcow2"),
         private: Path::new("/var/lib/flatkvm/org.example.App.qcow2"),
+        accel: Accel::Kvm,
     }
 }
 
@@ -82,4 +83,32 @@ fn what_cannot_be_copied_is_said() {
             .to_string()
             .contains("vdb")
     );
+}
+
+#[test]
+fn on_kvm_the_templates_type_and_cpu_are_kept() {
+    let with_cpu = TEMPLATE.replace("<devices>", "<cpu mode='host-passthrough'/><devices>");
+    let xml = recipe().cook(&with_cpu).unwrap();
+    assert!(xml.contains("<domain type='kvm'"), "{xml}");
+    assert!(xml.contains("host-passthrough"), "{xml}");
+}
+
+#[test]
+fn without_kvm_the_copy_is_emulated() {
+    let tcg = Recipe {
+        accel: Accel::Tcg,
+        ..recipe()
+    };
+    let with_cpu = TEMPLATE.replace("<devices>", "<cpu mode='host-passthrough'/><devices>");
+    for template in [with_cpu.as_str(), TEMPLATE] {
+        let xml = tcg.cook(template).unwrap();
+        assert!(xml.contains("<domain type='qemu'"), "{xml}");
+        assert!(
+            !xml.contains("kvm'") && !xml.contains("passthrough"),
+            "{xml}"
+        );
+        assert_eq!(xml.matches("<cpu ").count(), 1, "{xml}");
+        assert!(xml.contains("<cpu mode='maximum'/>"), "{xml}");
+        roxmltree::Document::parse(&xml).unwrap();
+    }
 }

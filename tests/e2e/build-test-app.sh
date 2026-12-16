@@ -35,6 +35,7 @@ echo "org.flatkvm.E2e done"
 APP
 chmod +x "$dir/app/files/bin/e2e.sh"
 
+flatpak build-finish "$dir/app"
 flatpak build-export "$dir/repo" "$dir/app"
 flatpak remote-add --system --if-not-exists --no-gpg-verify e2e "file://$dir/repo"
 flatpak install --system --noninteractive --assumeyes e2e org.flatkvm.E2e

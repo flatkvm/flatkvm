@@ -14,12 +14,24 @@ template=$(realpath "$1")
 state=/var/lib/flatkvm-e2e
 out=$state/out
 mkdir -p "$out"
+# The app runs as an ordinary user in the guest and writes here.
+chmod 1777 "$out"
 install -m644 "$template" "$state/losos-flatpak.qcow2"
 rm -f "$out/ran.txt"
 
+# Without KVM the machine is emulated, as flatkvm's copy of it is; without a
+# vhost-vsock device it has no vsock (only windows reaching a desktop use it).
+if [ -e /dev/kvm ]; then
+    type=kvm cpu="<cpu mode='host-passthrough'/>"
+else
+    type=qemu cpu="<cpu mode='maximum'/>"
+fi
+vsock="<vsock model='virtio'><cid auto='yes'/></vsock>"
+{ : </dev/vhost-vsock; } 2>/dev/null || vsock=
+
 step "define the Flatpak machine"
 virsh --connect qemu:///system define /dev/stdin <<XML
-<domain type='kvm'>
+<domain type='$type'>
   <name>losos-flatpak</name>
   <metadata>
     <pm:machine xmlns:pm='https://losos-project.github.io/xmlns/pm-machine/1'>
@@ -30,7 +42,7 @@ virsh --connect qemu:///system define /dev/stdin <<XML
   <vcpu>2</vcpu>
   <os firmware='efi'><type arch='x86_64' machine='q35'>hvm</type></os>
   <features><acpi/><apic/></features>
-  <cpu mode='host-passthrough'/>
+  $cpu
   <on_poweroff>destroy</on_poweroff>
   <on_reboot>destroy</on_reboot>
   <on_crash>destroy</on_crash>
@@ -47,7 +59,7 @@ virsh --connect qemu:///system define /dev/stdin <<XML
       <source dir='$out'/><target dir='out'/>
     </filesystem>
     <channel type='unix'><target type='virtio' name='org.qemu.guest_agent.0'/></channel>
-    <vsock model='virtio'><cid auto='yes'/></vsock>
+    $vsock
     <video><model type='none'/></video>
     <serial type='pty'><target port='0'/></serial>
     <console type='pty'/>

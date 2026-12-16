@@ -27,6 +27,11 @@ Afterward, **flatkvm** and **agent** keep the communication open to notify about
 pinned to explicit revs; committed `Cargo.lock`. No downgrades. `cargo fmt`
 clean. See `docs/pm-plugin.md`.
 
+**Without KVM.** When `/dev/kvm` is missing (a container, a nested virtual
+machine) both modes run the machine under QEMU's software emulation: libvirt
+type `qemu`, CPU `maximum`, and a boot given eight times as long to answer.
+`FLATKVM_ACCEL=tcg` or `kvm` decides instead of the check for `/dev/kvm`.
+
 **Host refactor.** `flatkvm run` no longer spawns `qemu-system-x86_64` and no
 longer opens a QMP socket. It creates a **per-app auto-managed machine** on
 libvirt (`qemu:///system`, pm-compatible domain shape) named

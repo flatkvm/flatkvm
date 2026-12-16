@@ -7,6 +7,8 @@
 
 use std::path::Path;
 
+use crate::accel::Accel;
+
 use super::{
     error::{Error, Result},
     xml::{Description, Edit, attribute},
@@ -23,6 +25,8 @@ pub struct Recipe<'a> {
     pub root: &'a Path,
     /// The app's own disk, which is kept.
     pub private: &'a Path,
+    /// How this host runs a CPU; the template says how pm's did.
+    pub accel: Accel,
 }
 
 impl Recipe<'_> {
@@ -33,6 +37,7 @@ impl Recipe<'_> {
         self.identity(&description, &mut edits)?;
         self.disks(&description, &mut edits)?;
         Recipe::devices(&description, &mut edits)?;
+        self.acceleration(&description, &mut edits);
         Ok(description.edited(edits))
     }
 
@@ -88,6 +93,30 @@ impl Recipe<'_> {
             ),
         ));
         Ok(())
+    }
+
+    /// Without KVM the copy is a software-emulated machine: pm's `kvm`
+    /// type and host CPU would not start on a host that has neither. With
+    /// KVM, the template's own are kept.
+    fn acceleration(&self, description: &Description, edits: &mut Vec<Edit>) {
+        if self.accel != Accel::Tcg {
+            return;
+        }
+        let domain = description.domain();
+        if let Some(kind) = domain.attribute_node("type") {
+            let text = format!("type='{}'", self.accel.domain_type());
+            edits.push(Edit::replace(kind.range(), text));
+        }
+        let cpu = self.accel.cpu().to_owned();
+        match description.child("cpu") {
+            Some(old) => edits.push(Edit::replace(old.range(), cpu)),
+            None => {
+                if let Some(devices) = description.child("devices") {
+                    let at = devices.range().start;
+                    edits.push(Edit::replace(at..at, cpu));
+                }
+            }
+        }
     }
 
     /// Hardware addresses the daemon assigns are left to it again, so two

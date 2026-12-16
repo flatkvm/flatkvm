@@ -1,7 +1,7 @@
 {
   "pm-plugin/src/machines.rs": 567,
   "pm-plugin/wit/plugin.wit": 635,
-  "src/machine.rs": 321,
+  "src/machine.rs": 326,
   "src/main.rs": 672,
   "vendor/qapi-spec/src/lib.rs": 245
 }

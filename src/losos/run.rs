@@ -7,6 +7,8 @@ use std::{
 
 use derisk_libvirt::{Connection, Domain, Start};
 
+use crate::accel::Accel;
+
 use super::{
     agent::{Agent, Ended},
     disks::Disks,
@@ -15,7 +17,8 @@ use super::{
     template::Template,
 };
 
-/// How long a machine may take to boot far enough for its agent to answer.
+/// How long a machine may take to boot far enough for its agent to answer
+/// on KVM; emulation gets several times as long.
 const BOOT_WAIT: Duration = Duration::from_mins(5);
 
 /// How long a machine is given to power off before it is switched off.
@@ -52,26 +55,28 @@ impl Run {
         let template = Template::find(&connection)?;
         let name = format!("flatkvm-{}-{}", self.app, std::process::id());
         let disks = Disks::prepare(&self.app, &template.disk)?;
+        let accel = Accel::detect();
         let xml = Recipe {
             name: &name,
             root: &disks.root,
             private: &disks.private,
+            accel,
         }
         .cook(&template.xml)?;
         // Closing the connection, or this process dying, destroys it.
         let domain = connection.domain_create_xml(&xml, Start::AUTODESTROY)?;
-        let outcome = self.in_machine(&connection, &domain);
+        let outcome = self.in_machine(&connection, &domain, accel);
         Run::power_off(&connection, &domain);
         drop(disks);
         outcome
     }
 
     /// Waits for the machine to be ready, runs the app and waits for it.
-    fn in_machine(&self, connection: &Connection, domain: &Domain) -> Result<()> {
+    fn in_machine(&self, connection: &Connection, domain: &Domain, accel: Accel) -> Result<()> {
         let agent = Agent { connection, domain };
         let started = Instant::now();
         while !agent.ready()? {
-            if started.elapsed() > BOOT_WAIT {
+            if started.elapsed() > BOOT_WAIT * accel.patience() {
                 return Err(Error::Agent("the machine's agent never answered".into()));
             }
             sleep(LOOK);
