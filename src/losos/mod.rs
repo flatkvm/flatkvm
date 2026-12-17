@@ -1,4 +1,4 @@
-//! `flatkvm run --losos <app>`: the app in a machine made from LosOS's
+//! `flatkvm run --losos <app>`: the app in a machine made from `LosOS`'s
 //! own Flatpak machine, beside the Debian template's mode.
 //!
 //! The machine is a copy of the machine Flatpak runs in: a disposable disk

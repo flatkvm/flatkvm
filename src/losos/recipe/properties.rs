@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use roxmltree::Document;
 use tear_pbt::prelude::*;
 
-use super::{Recipe, tests::TEMPLATE};
+use super::{Accel, Recipe, tests::TEMPLATE};
 
 /// XML 1.0 has no control characters, nor U+FFFE and U+FFFF.
 fn xml_text(text: &str) -> bool {
@@ -28,6 +28,7 @@ fn the_copy_names_exactly_the_disks_and_name_it_was_given(
         name: &name,
         root: &root,
         private: &private,
+        accel: Accel::Kvm,
     }
     .cook(TEMPLATE);
     prop_assert!(xml.is_ok(), "{xml:?}");

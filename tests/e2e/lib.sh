@@ -14,6 +14,8 @@ dump() {
     echo "::group::libvirt state"
     virsh --connect qemu:///system list --all || true
     tail -n 80 /var/log/libvirt/qemu/*.log 2>/dev/null || true
+    # What a guest said on its console, where a run keeps it.
+    tail -n 80 /var/lib/flatkvm-e2e/serial.log 2>/dev/null || true
     journalctl --unit libvirtd --no-pager --lines 60 2>/dev/null || true
     echo "::endgroup::"
 }

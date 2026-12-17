@@ -30,6 +30,8 @@ use std::process::Command;
 use derisk_libvirt::{Connection, Domain, Start};
 use flatkvm_qemu::runner::QemuSharedDir;
 
+use crate::accel::Accel;
+
 /// The flatkvm agent's virtio-serial port name, relayed by libvirt as a host
 /// Unix socket. Unchanged from the QEMU `-device virtserialport` days so the
 /// guest `flatkvm-agent` needs no change.
@@ -193,6 +195,7 @@ pub fn domain_xml(
     root_overlay: &Path,
     shared_dirs: &[QemuSharedDir],
 ) -> String {
+    let accel = Accel::detect();
     let mut devices = String::new();
 
     devices.push_str(&format!(
@@ -277,7 +280,7 @@ pub fn domain_xml(
     );
 
     format!(
-        "<domain type='kvm'>\
+        "<domain type='{kind}'>\
          <name>{name}</name>\
          <title>flatkvm {app}</title>\
          <metadata xmlns:flatkvm='{FLATKVM_XMLNS}'>\
@@ -287,7 +290,7 @@ pub fn domain_xml(
          <os firmware='efi'><type arch='x86_64' machine='q35'>hvm</type>\
          <cmdline>{cmdline}</cmdline></os>\
          <features><acpi/><apic/></features>\
-         <cpu mode='host-passthrough'/>\
+         {cpu}\
          <clock offset='utc'/>\
          <on_poweroff>destroy</on_poweroff><on_reboot>destroy</on_reboot>\
          <on_crash>destroy</on_crash>\
@@ -296,6 +299,8 @@ pub fn domain_xml(
          <serial type='pty'><target port='0'/></serial>\
          <console type='pty'/><memballoon model='virtio'/>\
          </devices></domain>",
+        kind = accel.domain_type(),
+        cpu = accel.cpu(),
         name = escape_xml(&config.name),
         app = escape_xml(&config.app),
         memory = config.ram_mb,

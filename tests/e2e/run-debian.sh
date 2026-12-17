@@ -22,7 +22,7 @@ step "run $APP"
 # The host side wants an X server (the clipboard) and a session bus
 # (notifications) even when a run uses neither.
 xvfb-run --auto-servernum dbus-run-session -- \
-    "$FLATKVM" run --xkb-layout us --clipboard off --no-audio --no-network \
+    "$FLATKVM" run -k us --clipboard off --no-audio --no-network \
     --no-dbus-notifications --public-share "$APP" >"$home/flatkvm.log" 2>&1 &
 pid=$!
 wait_for 120 "the machine $DOMAIN to exist" domain_running "$DOMAIN"
