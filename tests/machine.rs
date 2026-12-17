@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use flatkvm::machine::{self, MachineConfig};
+use flatkvm::machine::{self, DataDisk, MachineConfig};
 use flatkvm_qemu::runner::{QemuSharedDir, QemuSharedDirType};
 
 fn sample_config() -> MachineConfig {
@@ -19,7 +19,7 @@ fn sample_config() -> MachineConfig {
         network: true,
         audio: true,
         virgl: false,
-        volatile: false,
+        data: DataDisk::Persistent,
         agent_sock_path: PathBuf::from("/home/u/.var/run/flatkvm/org.mozilla.Firefox/agent.sock"),
         guest_agent_sock_path: PathBuf::from(
             "/home/u/.var/run/flatkvm/org.mozilla.Firefox/guest-agent.sock",
@@ -80,11 +80,29 @@ fn domain_xml_has_flatpak_9p_agent_guest_and_vsock() {
     assert!(xml.contains("<target dir='shareddir0'/>"));
     assert!(xml.contains("<target dir='shareddir1'/>"));
     assert!(xml.contains("<readonly/>"));
-    assert!(xml.contains("flatkvm_uid=1000"));
-    assert!(xml.contains("flatkvm_app=org.mozilla.Firefox"));
+    assert!(xml.contains("<os firmware='efi'>"));
+    assert!(!xml.contains("<cmdline>"));
     assert!(xml.contains("machine='q35'"));
     assert!(xml.contains("<video><model type='none'/></video>"));
     assert!(!xml.contains("<graphics"));
+}
+
+#[test]
+fn a_template_with_its_kernel_beside_it_gets_the_app_on_the_command_line() {
+    let dir = std::env::temp_dir().join(format!("flatkvm-kernel-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    for name in ["t.vmlinuz", "t.initrd"] {
+        std::fs::write(dir.join(name), b"").unwrap();
+    }
+    let mut cfg = sample_config();
+    cfg.template = dir.join("t.qcow2");
+    let xml = machine::domain_xml(&cfg, &PathBuf::from("/tmp/root.qcow2"), &[]);
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert!(xml.contains("t.vmlinuz</kernel>"));
+    assert!(xml.contains("t.initrd</initrd>"));
+    assert!(xml.contains("flatkvm_uid=1000"));
+    assert!(xml.contains("flatkvm_app=org.mozilla.Firefox"));
+    assert!(!xml.contains("firmware='efi'"));
 }
 
 #[test]

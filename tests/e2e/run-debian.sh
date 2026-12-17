@@ -16,6 +16,10 @@ echo "XDG_PUBLICSHARE_DIR=$home/Public" >"$home/.config/user-dirs.dirs"
 step "install the template"
 install -d /usr/share/flatkvm
 install -m644 "$template" /usr/share/flatkvm/template-debian.qcow2
+# flatkvm boots the kernel and initramfs beside the template, so the app and
+# uid can reach the guest on the kernel command line.
+install -m644 "${template%.qcow2}.vmlinuz" /usr/share/flatkvm/template-debian.vmlinuz
+install -m644 "${template%.qcow2}.initrd" /usr/share/flatkvm/template-debian.initrd
 done_step
 
 step "run $APP"

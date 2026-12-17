@@ -6,7 +6,7 @@
 use std::path::PathBuf;
 
 use flatkvm::losos::Run;
-use flatkvm::machine::{self, MachineConfig};
+use flatkvm::machine::{self, DataDisk, MachineConfig};
 use flatkvm_qemu::runner::{QemuSharedDir, QemuSharedDirType};
 use roxmltree::Document;
 use tear_pbt::prelude::*;
@@ -23,7 +23,7 @@ fn config(app: &str, dir: &str) -> MachineConfig {
         network: true,
         audio: true,
         virgl: false,
-        volatile: false,
+        data: DataDisk::Persistent,
         agent_sock_path: PathBuf::from(dir).join("agent.sock"),
         guest_agent_sock_path: PathBuf::from(dir).join("guest-agent.sock"),
         flatpak_uid: 1000,

@@ -24,10 +24,4 @@ TMPFILES
 systemctl enable flatkvm-x11.service flatkvm-agent.service qemu-guest-agent.service
 systemctl enable systemd-networkd.service || true
 
-# The kernel is told its root by UUID, and the console goes to the serial
-# port so a failed boot says why.
-sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=0/' /etc/default/grub
-sed -i 's|^GRUB_CMDLINE_LINUX=.*|GRUB_CMDLINE_LINUX="console=ttyS0 net.ifnames=0"|' /etc/default/grub
-grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable --no-nvram
-update-grub
 apt-get clean

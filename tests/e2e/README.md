@@ -13,6 +13,11 @@ sudo FLATKVM=$PWD/target/debug/flatkvm tests/e2e/run-debian.sh /tmp/template.qco
 sudo FLATKVM=$PWD/target/debug/flatkvm tests/e2e/run-losos.sh /tmp/template.qcow2
 ```
 
+`make-template.sh` also leaves `template.vmlinuz` and `template.initrd` beside the
+image. flatkvm boots a template that has them directly and passes the app and uid on
+the kernel command line (libvirt takes a command line only with a kernel); a template
+without them is booted from its own UEFI loader, with no command line.
+
 Both runs assert that the app wrote its mark from inside the guest (hostname
 `flatkvm-guest`, not the host's), that flatkvm exited, and that libvirt has no
 machine of flatkvm's left. `run-losos.sh` stands a machine in for LosOS's
