@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the guest the tests run apps in: Debian booting under UEFI, an X
+# Builds the guest the tests run apps in: Debian booted from its kernel, an X
 # server, Flatpak, and flatkvm-agent started at boot. It plays the part of
 # the template that upstream flatkvm ships as template-debian.qcow2.
 #
@@ -25,20 +25,16 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# One ESP for GRUB's removable path, which OVMF boots without NVRAM
-# entries, and one root the machine's kernel finds by UUID.
+# One ext4 filesystem on the whole disk, which is what `root=/dev/vda` in
+# flatkvm's kernel command line names. The kernel is booted from outside it.
 truncate -s 5G "$raw"
-sgdisk --new=1:0:+256M --typecode=1:ef00 --new=2:0:0 --typecode=2:8300 "$raw" >/dev/null
-dev=$(losetup --find --show --partscan "$raw")
-mkfs.vfat -F32 "${dev}p1" >/dev/null
-mkfs.ext4 -q -L flatkvm-root "${dev}p2"
+dev=$(losetup --find --show "$raw")
+mkfs.ext4 -q -L flatkvm-root "$dev"
 mkdir -p "$mnt"
-mount "${dev}p2" "$mnt"
-mkdir -p "$mnt/boot/efi"
-mount "${dev}p1" "$mnt/boot/efi"
+mount "$dev" "$mnt"
 
 packages=systemd-sysv,udev,dbus,dbus-x11,sudo,kmod,linux-image-amd64,initramfs-tools
-packages+=,grub-efi-amd64,xvfb,x11-xkb-utils,x11-xserver-utils,flatpak,qemu-guest-agent
+packages+=,xvfb,x11-xkb-utils,x11-xserver-utils,flatpak,qemu-guest-agent
 packages+=,libxcb-render0,libxcb-shape0,libxcb-xfixes0,e2fsprogs,xdg-user-dirs
 debootstrap --variant=minbase --include="$packages" bookworm "$mnt" http://deb.debian.org/debian
 
@@ -50,9 +46,8 @@ for fs in dev proc sys; do
 done
 chroot "$mnt" /bin/bash /tmp/guest/setup.sh
 rm --recursive "$mnt/tmp/guest"
-# The kernel and initramfs go beside the image, for a machine that boots them
-# directly: there is no firmware to depend on, and GRUB, which CI's template
-# could not make find its config, is not in the way.
+# The kernel and initramfs go beside the image, for machines that boot them
+# directly: no boot loader is involved.
 cp "$mnt"/boot/vmlinuz-* "${out%.qcow2}.vmlinuz"
 cp "$mnt"/boot/initrd.img-* "${out%.qcow2}.initrd"
 chmod 644 "${out%.qcow2}.vmlinuz" "${out%.qcow2}.initrd"

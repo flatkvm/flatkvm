@@ -16,11 +16,16 @@
 
 use crate::message::Message;
 use dbus::{BusType, Connection, ConnectionItem, SignalArgs};
-use flatkvm_qemu::dbus_codegen::*;
+use flatkvm_qemu::dbus_codegen::OrgFreedesktopNotificationsNotificationClosed;
 use flatkvm_qemu::dbus_notifications::DbusNotificationClosed;
 use std::sync::mpsc::Sender;
 
-pub fn handle_dbus_notifications(sender: Sender<Message>) {
+/// Forwards each closed desktop notification to `sender`, forever.
+///
+/// # Panics
+///
+/// Panics when the session bus cannot be reached or the receiver is gone.
+pub fn handle_dbus_notifications(sender: &Sender<Message>) {
     let c = Connection::get_private(BusType::Session).unwrap();
     let mstr = OrgFreedesktopNotificationsNotificationClosed::match_str(None, None);
     c.add_match(&mstr).unwrap();
