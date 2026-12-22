@@ -33,10 +33,13 @@ mkfs.ext4 -q -L flatkvm-root "$dev"
 mkdir -p "$mnt"
 mount "$dev" "$mnt"
 
+# Not older than the runner that builds flatkvm-agent: a program linked
+# against a newer glibc than the guest's does not start there.
+suite=trixie
 packages=systemd-sysv,udev,dbus,dbus-x11,sudo,kmod,linux-image-amd64,initramfs-tools
 packages+=,xvfb,x11-xkb-utils,x11-xserver-utils,flatpak,qemu-guest-agent
 packages+=,libxcb-render0,libxcb-shape0,libxcb-xfixes0,e2fsprogs,xdg-user-dirs
-debootstrap --variant=minbase --include="$packages" bookworm "$mnt" http://deb.debian.org/debian
+debootstrap --variant=minbase --include="$packages" "$suite" "$mnt" http://deb.debian.org/debian
 
 install -m755 "$agent" "$mnt/usr/local/bin/flatkvm-agent"
 cp --recursive "$here/guest" "$mnt/tmp/guest"
@@ -52,7 +55,13 @@ cp "$mnt"/boot/vmlinuz-* "${out%.qcow2}.vmlinuz"
 cp "$mnt"/boot/initrd.img-* "${out%.qcow2}.initrd"
 chmod 644 "${out%.qcow2}.vmlinuz" "${out%.qcow2}.initrd"
 
+# Everything goes to the disk before it is copied. Without this the last
+# files written, the ones guest/setup.sh makes, were missing from the image.
+sync --file-system "$mnt"
 cleanup
+sync "$raw"
+debugfs -R "cat /etc/tmpfiles.d/flatkvm.conf" "$raw" 2>/dev/null | grep -q losos-guest-run ||
+    { echo "guest/setup.sh's files did not reach the disk" >&2; exit 1; }
 qemu-img convert -O qcow2 "$raw" "$out"
 # Nothing is mounted under $work any more, so this cannot reach the host.
 ! findmnt --noheadings --submounts "$mnt" >/dev/null 2>&1 || { echo "still mounted: $mnt" >&2; exit 1; }

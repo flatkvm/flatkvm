@@ -1,0 +1,4 @@
+# The host's end of flatkvm-agent. A port is root's when it appears, and the
+# agent runs as flatkvm, so it is started once the port is there and its own.
+SUBSYSTEM=="virtio-ports", ATTR{name}=="org.flatkvm.port.0", OWNER="flatkvm", \
+  TAG+="systemd", ENV{SYSTEMD_WANTS}="flatkvm-agent.service"

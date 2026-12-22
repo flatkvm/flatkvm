@@ -11,6 +11,8 @@ template=$(realpath "$1")
 home=$(mktemp -d)
 export HOME=$home
 mkdir -p "$home/Public" "$home/.local/share/flatpak" "$home/.config"
+# The app runs as an ordinary user in the guest and writes here.
+chmod 1777 "$home/Public"
 echo "XDG_PUBLICSHARE_DIR=$home/Public" >"$home/.config/user-dirs.dirs"
 
 step "install the template"
@@ -29,6 +31,8 @@ xvfb-run --auto-servernum dbus-run-session -- \
     "$FLATKVM" run -k us --clipboard off --no-audio --no-network \
     --no-dbus-notifications --public-share "$APP" >"$home/flatkvm.log" 2>&1 &
 pid=$!
+# A failed run must not leave its machine behind for run-losos.sh to find.
+trap 'virsh --connect qemu:///system destroy "$DOMAIN" >/dev/null 2>&1 || true' EXIT
 wait_for 120 "the machine $DOMAIN to exist" domain_running "$DOMAIN"
 echo "$DOMAIN is running"
 domains
