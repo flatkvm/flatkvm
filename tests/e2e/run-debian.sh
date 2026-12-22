@@ -28,13 +28,16 @@ step "run $APP"
 # The host side wants an X server (the clipboard) and a session bus
 # (notifications) even when a run uses neither.
 xvfb-run --auto-servernum dbus-run-session -- \
-    "$FLATKVM" run -k us --clipboard off --no-audio --no-network \
+    env RUST_LOG=debug "$FLATKVM" run -k us --clipboard off --no-audio --no-network \
     --no-dbus-notifications --public-share "$APP" >"$home/flatkvm.log" 2>&1 &
 pid=$!
 # A failed run must not leave its machine behind for run-losos.sh to find.
 trap 'virsh --connect qemu:///system destroy "$DOMAIN" >/dev/null 2>&1 || true' EXIT
 wait_for 120 "the machine $DOMAIN to exist" domain_running "$DOMAIN"
 echo "$DOMAIN is running"
+# What the guest's agent and the app say, for dump to show.
+mkdir -p /var/lib/flatkvm-e2e
+cat "$(virsh --connect qemu:///system ttyconsole "$DOMAIN")" >/var/lib/flatkvm-e2e/serial.log &
 domains
 done_step
 

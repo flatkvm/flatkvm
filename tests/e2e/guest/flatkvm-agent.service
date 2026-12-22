@@ -7,4 +7,8 @@ Requires=flatkvm-x11.service
 User=flatkvm
 Environment=HOME=/home/flatkvm DISPLAY=:0 XDG_RUNTIME_DIR=/run/user/1000
 ExecStart=/usr/bin/dbus-run-session -- /usr/local/bin/flatkvm-agent --vsock /dev/virtio-ports/org.flatkvm.port.0
+# To the serial port, where run-debian.sh keeps it for a run that fails: the
+# machine and its journal are gone by then.
+StandardOutput=file:/dev/ttyS0
+StandardError=inherit
 Restart=on-failure
