@@ -264,9 +264,8 @@ pub(crate) const fn label_name(label: MachineLabel) -> &'static str {
 
 /// The machine's persistent definition.
 ///
-/// A modern PC (q35) on x86-64 and QEMU's `virt` board on arm64, both with UEFI
-/// unless the template boots from a BIOS, and nothing a desktop guest does not use.
-/// A machine made from a template has no screen, because its windows reach the
+/// A modern PC (q35), with UEFI unless the template boots from a BIOS, and nothing
+/// a desktop guest does not use. A machine made from a template has no screen, because its windows reach the
 /// host's desktop over vsock rather than through an emulated one, and no USB
 /// controller, because nothing is plugged into it until its owner says so. On a
 /// host with a GPU it has a GPU of its own, VirGL's, which renders its apps'
@@ -278,11 +277,12 @@ fn domain_xml(
     disk_volume: &str,
     render_node: Option<&str>,
 ) -> Result<String, String> {
-    let (arch, board) = match spec.arch.as_str() {
-        "x86_64" => ("x86_64", "q35"),
-        "aarch64" => ("aarch64", "virt"),
-        other => return Err(format!("libvirt machines on {other} are not supported")),
-    };
+    if spec.arch != "x86_64" {
+        return Err(format!(
+            "libvirt machines on {} are not supported",
+            spec.arch
+        ));
+    }
     let (firmware, origin, title, installer) = match &spec.source {
         MachineSource::Template(template) => (
             template.firmware,
@@ -298,9 +298,6 @@ fn domain_xml(
             let Some(first) = installer.media.first() else {
                 return Err("a machine that installs from CDs needs at least one CD".into());
             };
-            if installer.system == GuestSystem::Windows && arch != "x86_64" {
-                return Err(format!("Windows machines on {arch} are not supported"));
-            }
             let system = system_name(installer.system);
             let origin = std::iter::once(format!("<pm:system>{system}</pm:system>"))
                 .chain(installer.media.iter().map(|media| {
@@ -321,23 +318,18 @@ fn domain_xml(
         }
     };
     let windows = installer.is_some_and(|installer| installer.system == GuestSystem::Windows);
-    let firmware = match (firmware, arch) {
-        (Firmware::Uefi, _) => {
+    let firmware = match firmware {
+        Firmware::Uefi => {
             " firmware='efi'>\n    <firmware>\n      <feature enabled='no' name='secure-boot'/>\n    </firmware"
         }
-        (Firmware::Bios, "x86_64") => "",
-        (Firmware::Bios, _) => return Err(format!("an {arch} machine cannot boot from a BIOS")),
+        Firmware::Bios => "",
     };
     let (kind, cpu) = if spec.kvm {
         ("kvm", "host-passthrough")
     } else {
         ("qemu", "maximum")
     };
-    let mut features = if arch == "x86_64" {
-        "<acpi/>\n    <apic/>".to_owned()
-    } else {
-        "<acpi/>\n    <gic version='3'/>".to_owned()
-    };
+    let mut features = "<acpi/>\n    <apic/>".to_owned();
     if windows && spec.kvm {
         features.push_str(HYPERV);
     }
@@ -463,7 +455,7 @@ fn domain_xml(
   <memory unit='MiB'>{memory}</memory>
   <vcpu>{cpus}</vcpu>
   <os{firmware}>
-    <type arch='{arch}' machine='{board}'>hvm</type>
+    <type arch='x86_64' machine='q35'>hvm</type>
   </os>
   <features>
     {features}
