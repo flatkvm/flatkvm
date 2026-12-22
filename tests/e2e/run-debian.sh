@@ -10,7 +10,13 @@ set -euo pipefail
 template=$(realpath "$1")
 home=$(mktemp -d)
 export HOME=$home
+# sudo on GitHub's runners keeps the runner's own XDG_* variables, which would
+# send flatkvm to that account's folders instead of the ones made here.
+export XDG_CONFIG_HOME=$home/.config
+unset XDG_RUNTIME_DIR XDG_DATA_HOME
 mkdir -p "$home/Public" "$home/.local/share/flatpak" "$home/.config"
+# The app runs as an ordinary user in the guest and writes here.
+chmod 1777 "$home/Public"
 echo "XDG_PUBLICSHARE_DIR=$home/Public" >"$home/.config/user-dirs.dirs"
 
 step "install the template"
@@ -26,11 +32,16 @@ step "run $APP"
 # The host side wants an X server (the clipboard) and a session bus
 # (notifications) even when a run uses neither.
 xvfb-run --auto-servernum dbus-run-session -- \
-    "$FLATKVM" run -k us --clipboard off --no-audio --no-network \
+    env RUST_LOG=debug "$FLATKVM" run -k us --clipboard off --no-audio --no-network \
     --no-dbus-notifications --public-share "$APP" >"$home/flatkvm.log" 2>&1 &
 pid=$!
+# A failed run must not leave its machine behind for run-losos.sh to find.
+trap 'virsh --connect qemu:///system destroy "$DOMAIN" >/dev/null 2>&1 || true' EXIT
 wait_for 120 "the machine $DOMAIN to exist" domain_running "$DOMAIN"
 echo "$DOMAIN is running"
+# What the guest's agent and the app say, for dump to show.
+mkdir -p /var/lib/flatkvm-e2e
+cat "$(virsh --connect qemu:///system ttyconsole "$DOMAIN")" >/var/lib/flatkvm-e2e/serial.log &
 domains
 done_step
 
