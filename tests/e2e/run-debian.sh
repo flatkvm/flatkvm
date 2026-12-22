@@ -10,6 +10,10 @@ set -euo pipefail
 template=$(realpath "$1")
 home=$(mktemp -d)
 export HOME=$home
+# sudo on GitHub's runners keeps the runner's own XDG_* variables, which would
+# send flatkvm to that account's folders instead of the ones made here.
+export XDG_CONFIG_HOME=$home/.config
+unset XDG_RUNTIME_DIR XDG_DATA_HOME
 mkdir -p "$home/Public" "$home/.local/share/flatpak" "$home/.config"
 # The app runs as an ordinary user in the guest and writes here.
 chmod 1777 "$home/Public"
