@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Installs apps the way anybody would and opens them by the launchers Flatpak
+# wrote, which start them in libkrun machines. Needs /dev/kvm. Run it as a
+# person, not as root:  FLATKVM_KRUN=<default.nix's result> ./test <out folder>
+set -uo pipefail
+here=$(dirname "$(readlink -f "$0")")
+out=$(mkdir -p "$1" && readlink -f "$1")
+export FLATKVM_KRUN=${FLATKVM_KRUN:?} PATH=$FLATKVM_KRUN/bin:$PATH
+launchers=$HOME/.local/share/flatpak/exports/bin
+bad=0
+
+check() { # check WHAT LINE FILE: whether FILE has that line
+  if grep -qx -- "$2" "$3"; then echo "ok    $1: $2"; else
+    echo "WRONG $1: no $2"
+    bad=1
+  fi
+}
+
+# Opens an app by its launcher and says how long it took: open NAME NET LOG
+open() {
+  local start
+  start=$(date +%s%N)
+  FLATKVM_NET=$2 timeout 120 "$launchers/org.losos.$1" >"$3.txt" 2>"$3.err"
+  echo "-- $1 over $2: exit $?, $((($(date +%s%N) - start) / 1000000)) ms in all; $(grep ^guest: "$3.err")"
+  grep -v ^guest: "$3.err" | tail -5
+}
+
+repo=$(mktemp -d)
+"$here/make-probe" "$repo" >/dev/null
+flatpak --user remote-add --if-not-exists --no-gpg-verify probe "file://$repo"
+FLATPAK_BINARY=$here/flatpak-run flatpak --user install -y --noninteractive probe org.losos.Probe org.losos.ProbeNet
+
+echo "== what Flatpak wrote by itself"
+grep ^Exec "$launchers/../share/applications/org.losos.Probe.desktop"
+cat "$launchers/org.losos.Probe"
+
+echo "== on the host, without a machine: Linux $(uname -r)"
+for app in Probe ProbeNet; do flatpak run --user "org.losos.$app" 2>&1 | tee "$out/$app.host.txt"; done
+rm -rf -- "${HOME:?}"/.var/app/org.losos.Probe{,Net}
+
+for net in tsi passt; do
+  echo "== in a machine, network by $net"
+  for app in Probe ProbeNet; do
+    log=$out/$app.$net
+    open "$app" "$net" "$log.1"
+    open "$app" "$net" "$log.2"
+    check "$app" sandboxed=1 "$log.2.txt"
+    check "$app keeps its data" "earlier-runs=$([ "$net" = tsi ] && echo 1 || echo 3)" "$log.2.txt"
+    if grep -qx "kernel=$(uname -r)" "$log.2.txt"; then echo "WRONG $app: the host's kernel"; bad=1; fi
+  done
+  check "an app with network" network=yes "$out/ProbeNet.$net.2.txt"
+  check "an app without network" network=no "$out/Probe.$net.2.txt"
+done
+exit "$bad"

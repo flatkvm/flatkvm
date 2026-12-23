@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# What Flatpak writes into every app's launcher when FLATPAK_BINARY names
+# this file, so it is called as `flatpak-run run --branch=B --arch=A APP ...`.
+# It runs that app in a libkrun machine of its own, through rootless Podman.
+# Nothing here is a daemon, and nothing is libvirt's.
+set -euo pipefail
+
+env=$(readlink -f "${FLATKVM_KRUN:?the folder default.nix built}")
+here=$(dirname "$(readlink -f "$0")")
+[ "${1-}" = run ] || exec "$env/bin/flatpak" "$@"
+shift
+
+app=
+for arg in "$@"; do
+  case $arg in
+    -*) ;;
+    *)
+      app=$arg
+      break
+      ;;
+  esac
+done
+[[ $app =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]*$ ]] || {
+  echo "no app ID in: $*" >&2
+  exit 2
+}
+
+# The machine's root: empty folders to mount on, thrown away afterwards.
+root=$(mktemp -d)
+trap 'rm -rf -- "$root"' EXIT
+mkdir -p "$root"/{bin,dev,etc,flatpak,home/user/.var/app/"$app",nix/store,proc,proto,run,sys,tmp,var} "$HOME/.var/app/$app"
+echo 'root:x:0:0::/home/user:/bin/sh' >"$root/etc/passwd"
+echo 'root:x:0:' >"$root/etc/group"
+echo 'nameserver 1.1.1.1' >"$root/etc/resolv.conf"
+
+# How the machine reaches the network. tsi: libkrun makes the guest's
+# connections itself, in the container's network. passt: a network card.
+net=(--network "pasta:-T,${FLATKVM_DISPLAY_PORT:-7350}")
+[ "${FLATKVM_NET:-tsi}" = passt ] && net+=(--annotation krun.use_passt=1)
+
+# The app sees the installed apps (read-only) and its own data, and that is
+# all of the person's home there is in the machine.
+"$env/bin/podman" --runtime "$env/bin/krun" run --rm --cgroups=disabled --log-driver none \
+  --annotation krun.cpus="${FLATKVM_CPUS:-2}" --annotation krun.ram_mib="${FLATKVM_RAM:-2048}" \
+  "${net[@]}" --security-opt label=disable \
+  --env FLATKVM_KRUN="$env" --env FLATKVM_DISPLAY_PORT="${FLATKVM_DISPLAY_PORT-}" \
+  --volume /nix/store:/nix/store:ro --volume "$here:/proto:ro" \
+  --volume "$HOME/.local/share/flatpak:/flatpak:ro" \
+  --volume "$HOME/.var/app/$app:/home/user/.var/app/$app" \
+  --rootfs "$root" "$env/bin/bash" /proto/guest "$@"

@@ -1,0 +1,40 @@
+name: krun prototype
+
+# Runs prototypes/krun on a runner with /dev/kvm. By itself, so that flatkvm's
+# own checks don't depend on it.
+
+on:
+  pull_request:
+    paths: [prototypes/krun/**, .github/workflows/krun.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  krun:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Install Nix, passt and what rootless Podman needs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends nix-bin passt uidmap
+          sudo usermod -aG nix-users "$USER" || true
+          sudo chmod 0666 /dev/kvm
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Build the programs
+        run: sudo nix-build prototypes/krun -o /opt/flatkvm-krun
+      - name: Open the probe apps
+        run: FLATKVM_KRUN=/opt/flatkvm-krun prototypes/krun/test "$RUNNER_TEMP/out"
+      - name: Open a real app and look at its window
+        if: ${{ !cancelled() }}
+        run: FLATKVM_KRUN=/opt/flatkvm-krun prototypes/krun/test-window "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with: { name: krun, path: "${{ runner.temp }}/out" }

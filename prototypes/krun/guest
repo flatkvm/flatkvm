@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# The first program in the machine: mounts, a session bus, a way out for
+# windows, then the app under Flatpak, whose own sandbox still applies.
+set -euo pipefail
+
+env=$FLATKVM_KRUN
+export PATH=$env/bin HOME=/home/user XDG_RUNTIME_DIR=/run/user/0 FLATPAK_USER_DIR=/flatpak
+unset FLATPAK_BINARY
+for dir in /tmp /run /var /dev/shm; do
+  mkdir -p "$dir"
+  mount -t tmpfs tmpfs "$dir"
+done
+mkdir -p -m 700 "$XDG_RUNTIME_DIR" /var/tmp
+echo "guest: Linux $(uname -r), up $(cut -d' ' -f1 /proc/uptime) s, $(date +%s.%N)" >&2
+
+run=(dbus-run-session --config-file="$env/session.conf" -- flatpak run --user "$@")
+if [ -n "${FLATKVM_DISPLAY_PORT-}" ]; then
+  # crun has no way to give the machine a socket of the host's, so windows
+  # go over TCP, to a port only the container's own loopback has.
+  socat UNIX-LISTEN:/run/windows.sock,fork,unlink-early "TCP:127.0.0.1:$FLATKVM_DISPLAY_PORT" &
+  while [ ! -S /run/windows.sock ]; do sleep 0.05; done
+  exec waypipe --no-gpu --socket /run/windows.sock server -- "${run[@]}"
+fi
+exec "${run[@]}"
