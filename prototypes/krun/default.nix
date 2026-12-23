@@ -2,10 +2,9 @@
 # its flake.lock). Only libkrun is built differently: with virtio-net, which
 # passt needs.
 {
-  pkgs ? import (fetchTarball {
-    url = "https://github.com/NixOS/nixpkgs/archive/2786a2a72088ecf32aea5b3ec52099e6a7cff78f.tar.gz";
-    sha256 = "sha256-pAEASBc6wof0S58XcSEdZoQ2iFQDkCnZwH+wFLrkd1Q=";
-  }) { },
+  pkgs ?
+    (builtins.getFlake "github:NixOS/nixpkgs/2786a2a72088ecf32aea5b3ec52099e6a7cff78f?narHash=sha256-pAEASBc6wof0S58XcSEdZoQ2iFQDkCnZwH%2BwFLrkd1Q%3D")
+    .legacyPackages.x86_64-linux,
 }:
 let
   crun = pkgs.crun.override { libkrun = pkgs.libkrun.override { withNet = true; }; };

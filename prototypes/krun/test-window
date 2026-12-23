@@ -37,7 +37,7 @@ for run in 1 2; do
   done
   [ -n "$opened" ] || {
     echo "WRONG no window from $app in a minute"
-    tail -20 "$out/window.$run.log" "$out/waypipe.log"
+    tail -n 20 "$out/window.$run.log" "$out/waypipe.log"
     exit 1
   }
   echo "ok    $app's window, run $run: $opened ms after opening it"
