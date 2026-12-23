@@ -5,7 +5,7 @@ set -uo pipefail
 here=$(dirname "$(readlink -f "$0")")
 out=$(mkdir -p "$1" && readlink -f "$1")
 app=${2:-org.gnome.Calculator}
-export FLATKVM_KRUN=${FLATKVM_KRUN:?} PATH=$FLATKVM_KRUN/bin:$PATH FLATKVM_DISPLAY_PORT=7350
+export FLATKVM_KRUN=${FLATKVM_KRUN:?} PATH=$FLATKVM_KRUN/bin:$PATH
 
 flatpak --user remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 FLATPAK_BINARY=$here/flatpak-run flatpak --user install -y --noninteractive flathub "$app" | tail -2
@@ -22,7 +22,7 @@ done
 SWAYSOCK=$(ls "$XDG_RUNTIME_DIR"/sway-ipc.* | head -1)
 export WAYLAND_DISPLAY SWAYSOCK
 waypipe --no-gpu --socket "$XDG_RUNTIME_DIR/waypipe" client >"$out/waypipe.log" 2>&1 &
-socat "TCP-LISTEN:$FLATKVM_DISPLAY_PORT,bind=127.0.0.1,fork,reuseaddr" "UNIX-CONNECT:$XDG_RUNTIME_DIR/waypipe" &
+export FLATKVM_DISPLAY=$XDG_RUNTIME_DIR/waypipe
 
 for run in 1 2; do
   start=$(date +%s%N)
@@ -43,10 +43,7 @@ for run in 1 2; do
   echo "ok    $app's window, run $run: $opened ms after opening it"
   sleep 4
   grim "$out/window.$run.png"
-  vmm=$(pgrep -f '^krun|libkrun VM' | head -1)
-  ps -eo rss,comm,args --sort=-rss | head -4 | cut -c1-110
-  [ -n "$vmm" ] && grep -E 'VmRSS|VmHWM' "/proc/$vmm/status"
+  ps -eo rss,comm | awk '$2 ~ /^VM:/ { print "the machine holds", int($1 / 1024), "MiB" }'
   swaymsg "[app_id=\"$app\"] kill" >/dev/null
-  wait %4 2>/dev/null || true
-  sleep 3
+  sleep 5
 done

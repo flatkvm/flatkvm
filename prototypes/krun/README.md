@@ -11,6 +11,7 @@ Flatpak, so the app's own sandbox still applies.
 | File | What it is |
 | --- | --- |
 | `default.nix` | the programs, at the versions LosOS Desktop pins |
+| `crun-vsock-port.patch` | lets Podman hand a libkrun machine one socket, for windows |
 | `flatpak-run` | what every launcher runs |
 | `guest` | the first program in the machine |
 | `make-probe`, `test` | tiny apps that report where they run, and the test that opens them |

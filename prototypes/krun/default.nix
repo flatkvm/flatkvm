@@ -8,7 +8,12 @@
   }) { },
 }:
 let
-  crun = pkgs.crun.override { libkrun = pkgs.libkrun.override { withNet = true; }; };
+  crun =
+    (pkgs.crun.override { libkrun = pkgs.libkrun.override { withNet = true; }; }).overrideAttrs
+      (old: {
+        # Podman has no way to hand a libkrun machine a socket; this adds one.
+        patches = (old.patches or [ ]) ++ [ ./crun-vsock-port.patch ];
+      });
   # crun runs containers in small libkrun machines when it is called krun.
   krun = pkgs.runCommand "krun" { } "mkdir -p $out/bin; ln -s ${crun}/bin/crun $out/bin/krun";
 in
@@ -20,13 +25,14 @@ pkgs.buildEnv {
     krun
     pkgs.bash
     pkgs.coreutils
+    pkgs.gawk
     pkgs.flatpak
     pkgs.gnugrep
     pkgs.gnused
     pkgs.grim
+    pkgs.passt
     pkgs.podman
     pkgs.procps
-    pkgs.socat
     pkgs.sway-unwrapped
     pkgs.util-linux
     pkgs.waypipe

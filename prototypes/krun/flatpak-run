@@ -33,17 +33,30 @@ echo 'root:x:0:0::/home/user:/bin/sh' >"$root/etc/passwd"
 echo 'root:x:0:' >"$root/etc/group"
 echo 'nameserver 1.1.1.1' >"$root/etc/resolv.conf"
 
-# How the machine reaches the network. tsi: libkrun makes the guest's
-# connections itself, in the container's network. passt: a network card.
-net=(--network "pasta:-T,${FLATKVM_DISPLAY_PORT:-7350}")
-[ "${FLATKVM_NET:-tsi}" = passt ] && net+=(--annotation krun.use_passt=1)
+# How the machine reaches the network.
+#   none   not at all: the container has no network either
+#   passt  through a network card, so Flatpak's network permission holds
+#   tsi    libkrun's default: it makes the guest's connections itself, and
+#          does so for apps that Flatpak gives no network, too
+case ${FLATKVM_NET:-passt} in
+  none) net=(--network none) ;;
+  passt) net=(--network pasta --annotation krun.use_passt=1) ;;
+  tsi) net=(--network pasta) ;;
+esac
+
+# The desktop's waypipe socket, at the vsock port LosOS's guests use.
+display=()
+if [ -n "${FLATKVM_DISPLAY-}" ]; then
+  : >"$root/run-display"
+  display=(--volume "$FLATKVM_DISPLAY:/run-display" --annotation krun.vsock_port=7350:/run-display --env DISPLAY_OVER_VSOCK=1)
+fi
 
 # The app sees the installed apps (read-only) and its own data, and that is
 # all of the person's home there is in the machine.
 "$env/bin/podman" --runtime "$env/bin/krun" run --rm --cgroups=disabled --log-driver none \
   --annotation krun.cpus="${FLATKVM_CPUS:-2}" --annotation krun.ram_mib="${FLATKVM_RAM:-2048}" \
-  "${net[@]}" --security-opt label=disable \
-  --env FLATKVM_KRUN="$env" --env FLATKVM_DISPLAY_PORT="${FLATKVM_DISPLAY_PORT-}" \
+  "${net[@]}" "${display[@]}" --security-opt label=disable \
+  --env FLATKVM_KRUN="$env" \
   --volume /nix/store:/nix/store:ro --volume "$here:/proto:ro" \
   --volume "$HOME/.local/share/flatpak:/flatpak:ro" \
   --volume "$HOME/.var/app/$app:/home/user/.var/app/$app" \

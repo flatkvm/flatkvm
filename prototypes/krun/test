@@ -36,19 +36,22 @@ cat "$launchers/org.losos.Probe"
 
 echo "== on the host, without a machine: Linux $(uname -r)"
 for app in Probe ProbeNet; do flatpak run --user "org.losos.$app" 2>&1 | tee "$out/$app.host.txt"; done
-rm -rf -- "${HOME:?}"/.var/app/org.losos.Probe{,Net}
 
-for net in tsi passt; do
+# Whether the app Flatpak gives no network has one, by the machine's network.
+# libkrun's TSI goes around Flatpak's sandbox: known, and why it is not used.
+declare -A leaks=([passt]=no [none]=no [tsi]=yes)
+for net in passt none tsi; do
   echo "== in a machine, network by $net"
+  rm -rf -- "${HOME:?}"/.var/app/org.losos.Probe{,Net}
   for app in Probe ProbeNet; do
     log=$out/$app.$net
     open "$app" "$net" "$log.1"
     open "$app" "$net" "$log.2"
     check "$app" sandboxed=1 "$log.2.txt"
-    check "$app keeps its data" "earlier-runs=$([ "$net" = tsi ] && echo 1 || echo 3)" "$log.2.txt"
+    check "$app keeps its data" earlier-runs=1 "$log.2.txt"
     if grep -qx "kernel=$(uname -r)" "$log.2.txt"; then echo "WRONG $app: the host's kernel"; bad=1; fi
   done
-  check "an app with network" network=yes "$out/ProbeNet.$net.2.txt"
-  check "an app without network" network=no "$out/Probe.$net.2.txt"
+  check "an app with network" "network=$([ "$net" = none ] && echo no || echo yes)" "$out/ProbeNet.$net.2.txt"
+  check "an app without network" "network=${leaks[$net]}" "$out/Probe.$net.2.txt"
 done
 exit "$bad"
