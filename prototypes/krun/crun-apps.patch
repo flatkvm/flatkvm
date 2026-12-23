@@ -32,3 +32,22 @@
    if (kconf->gpu_flags > 0)
      {
        krun_set_gpu_options = dlsym (kconf->handle, "krun_set_gpu_options");
+@@ -787,13 +812,16 @@
+ 
+   argv_idx = 0;
+   passt_argv[argv_idx++] = (char *) "passt";
++  /* An app is not a server: nothing reaches it from outside. Listening on
++   * every port also needs more open files than a person may have.
++   */
+   passt_argv[argv_idx++] = (char *) "-t";
+-  passt_argv[argv_idx++] = (char *) "all";
++  passt_argv[argv_idx++] = (char *) "none";
+ 
+   if (! kconf->has_awsnitro)
+     {
+       passt_argv[argv_idx++] = (char *) "-u";
+-      passt_argv[argv_idx++] = (char *) "all";
++      passt_argv[argv_idx++] = (char *) "none";
+       passt_argv[argv_idx++] = (char *) "--no-dhcp-dns";
+     }
+ 

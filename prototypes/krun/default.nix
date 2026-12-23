@@ -11,8 +11,8 @@ let
   crun =
     (pkgs.crun.override { libkrun = pkgs.libkrun.override { withNet = true; }; }).overrideAttrs
       (old: {
-        # Podman has no way to hand a libkrun machine a socket; this adds one.
-        patches = (old.patches or [ ]) ++ [ ./crun-vsock-port.patch ];
+        # Lets Podman hand a libkrun machine a socket, and opens no ports to it.
+        patches = (old.patches or [ ]) ++ [ ./crun-apps.patch ];
       });
   # crun runs containers in small libkrun machines when it is called krun.
   krun = pkgs.runCommand "krun" { } "mkdir -p $out/bin; ln -s ${crun}/bin/crun $out/bin/krun";
