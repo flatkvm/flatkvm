@@ -39,7 +39,7 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Build the programs
         id: build
-        run: nix-build --extra-experimental-features flakes prototypes/krun -o "$RUNNER_TEMP/krun"
+        run: nix-build prototypes/krun -o "$RUNNER_TEMP/krun"
       - name: Open the probe apps
         run: FLATKVM_KRUN="$RUNNER_TEMP/krun" prototypes/krun/test "$RUNNER_TEMP/out"
       - name: Open a real app and look at its window

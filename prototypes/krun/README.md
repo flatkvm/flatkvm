@@ -17,7 +17,7 @@ Flatpak, so the app's own sandbox still applies.
 | `test-window` | opens an app from Flathub and takes a picture of its window |
 
 ```sh
-nix-build --extra-experimental-features flakes prototypes/krun -o /tmp/krun
+nix-build prototypes/krun -o /tmp/krun
 export FLATKVM_KRUN=/tmp/krun
 prototypes/krun/test /tmp/out
 prototypes/krun/test-window /tmp/out
