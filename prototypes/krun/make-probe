@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Two tiny Flatpak apps on a runtime of one static busybox, in the repository
+# $1: org.losos.Probe may not use the network, org.losos.ProbeNet may.
+set -euo pipefail
+repo=$1
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+
+platform=org.losos.MiniPlatform/x86_64/1
+mkdir -p "$work"/rt/{files,usr/bin,usr/etc}
+cp -L "$FLATKVM_KRUN/busybox-static" "$work/rt/usr/bin/busybox"
+for tool in sh cat grep head id ls nc wc; do ln -s busybox "$work/rt/usr/bin/$tool"; done
+printf '[Runtime]\nname=org.losos.MiniPlatform\nruntime=%s\nsdk=%s\n' "$platform" "$platform" >"$work/rt/metadata"
+flatpak build-export --runtime "$repo" "$work/rt" 1
+
+for name in Probe ProbeNet; do
+  app=$work/$name
+  mkdir -p "$app"/files/{bin,share/applications}
+  printf '[Application]\nname=org.losos.%s\nruntime=%s\nsdk=%s\ncommand=probe\n' "$name" "$platform" "$platform" >"$app/metadata"
+  printf '[Desktop Entry]\nType=Application\nName=%s\nExec=probe %%U\n' "$name" >"$app/files/share/applications/org.losos.$name.desktop"
+  cat >"$app/files/bin/probe" <<'APP'
+#!/bin/sh
+echo "kernel=$(cat /proc/sys/kernel/osrelease)"
+echo "sandboxed=$(grep -c '^name=org.losos' /.flatpak-info)"
+echo "earlier-runs=$(cat /var/data/runs 2>/dev/null | wc -l)"
+echo run >>/var/data/runs
+if nc -w 5 1.1.1.1 80 </dev/null >/dev/null 2>&1; then echo network=yes; else echo network=no; fi
+APP
+  chmod +x "$app/files/bin/probe"
+  net=()
+  [ "$name" = ProbeNet ] && net=(--share=network)
+  flatpak build-finish "$app" "${net[@]}"
+  flatpak build-export "$repo" "$app" stable
+done

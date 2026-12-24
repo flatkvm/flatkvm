@@ -1,0 +1,53 @@
+--- a/src/libcrun/handlers/krun.c
++++ b/src/libcrun/handlers/krun.c
+@@ -402,6 +402,31 @@
+         return crun_make_error (err, -ret, "could not set krun net configuration");
+     }
+ 
++  /* krun.vsock_port=PORT:PATH gives the guest one socket of the host's: what
++   * it sends to vsock port PORT of address 2 reaches the Unix socket PATH,
++   * as the container sees it.
++   */
++  const char *vsock_port = find_annotation (container, "krun.vsock_port");
++  if (vsock_port != NULL)
++    {
++      int32_t (*krun_add_vsock_port) (uint32_t ctx_id, uint32_t port, const char *c_filepath);
++      char *path = NULL;
++      unsigned long port;
++
++      errno = 0;
++      port = strtoul (vsock_port, &path, 10);
++      if (errno != 0 || path == vsock_port || port == 0 || port > UINT32_MAX || path[0] != ':' || path[1] != '/')
++        return crun_make_error (err, 0, "krun.vsock_port is not PORT:/PATH");
++
++      krun_add_vsock_port = dlsym (handle, "krun_add_vsock_port");
++      if (krun_add_vsock_port == NULL)
++        return crun_make_error (err, 0, "could not find symbol `krun_add_vsock_port` in the krun library");
++
++      ret = krun_add_vsock_port (ctx_id, port, path + 1);
++      if (UNLIKELY (ret < 0))
++        return crun_make_error (err, -ret, "could not add krun vsock port");
++    }
++
+   if (kconf->gpu_flags > 0)
+     {
+       krun_set_gpu_options = dlsym (kconf->handle, "krun_set_gpu_options");
+@@ -787,13 +812,16 @@
+ 
+   argv_idx = 0;
+   passt_argv[argv_idx++] = (char *) "passt";
++  /* An app is not a server: nothing reaches it from outside. Listening on
++   * every port also needs more open files than a person may have.
++   */
+   passt_argv[argv_idx++] = (char *) "-t";
+-  passt_argv[argv_idx++] = (char *) "all";
++  passt_argv[argv_idx++] = (char *) "none";
+ 
+   if (! kconf->has_awsnitro)
+     {
+       passt_argv[argv_idx++] = (char *) "-u";
+-      passt_argv[argv_idx++] = (char *) "all";
++      passt_argv[argv_idx++] = (char *) "none";
+       passt_argv[argv_idx++] = (char *) "--no-dhcp-dns";
+     }
+ 

@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Opens a real app from Flathub by the launcher Flatpak wrote and takes a
+# picture of its window on a headless sway: ./test-window <out folder> [app]
+set -uo pipefail
+here=$(dirname "$(readlink -f "$0")")
+out=$(mkdir -p "$1" && readlink -f "$1")
+app=${2:-org.gnome.Calculator}
+export FLATKVM_KRUN=${FLATKVM_KRUN:?} PATH=$FLATKVM_KRUN/bin:$PATH
+
+flatpak --user remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+FLATPAK_BINARY=$here/flatpak-run flatpak --user install -y --noninteractive flathub "$app" | tail -2
+
+XDG_RUNTIME_DIR=$(mktemp -d)
+export XDG_RUNTIME_DIR WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1
+trap 'kill $(jobs -p) 2>/dev/null' EXIT
+printf 'output HEADLESS-1 resolution 1280x800\noutput * bg #2b3a42 solid_color\nfor_window [app_id=".*"] floating enable\n' >"$XDG_RUNTIME_DIR/sway.conf"
+sway --config "$XDG_RUNTIME_DIR/sway.conf" >"$out/sway.log" 2>&1 &
+for _ in $(seq 50); do
+  WAYLAND_DISPLAY=$(cd "$XDG_RUNTIME_DIR" && ls -d wayland-? 2>/dev/null) && break
+  sleep 0.2
+done
+SWAYSOCK=$(ls "$XDG_RUNTIME_DIR"/sway-ipc.* | head -1)
+export WAYLAND_DISPLAY SWAYSOCK
+waypipe --no-gpu --socket "$XDG_RUNTIME_DIR/waypipe" client >"$out/waypipe.log" 2>&1 &
+export FLATKVM_DISPLAY=$XDG_RUNTIME_DIR/waypipe
+
+for run in 1 2; do
+  start=$(date +%s%N)
+  "$HOME/.local/share/flatpak/exports/bin/$app" >"$out/window.$run.log" 2>&1 &
+  opened=
+  for _ in $(seq 600); do
+    if swaymsg -t get_tree | grep -q "\"app_id\": \"$app"; then
+      opened=$((($(date +%s%N) - start) / 1000000))
+      break
+    fi
+    sleep 0.1
+  done
+  [ -n "$opened" ] || {
+    echo "WRONG no window from $app in a minute"
+    tail -n 20 "$out/window.$run.log" "$out/waypipe.log"
+    exit 1
+  }
+  echo "ok    $app's window, run $run: $opened ms after opening it"
+  sleep 4
+  grim "$out/window.$run.png"
+  ps -eo rss,comm | awk '$2 ~ /^VM:/ { print "the machine holds", int($1 / 1024), "MiB" }'
+  swaymsg "[app_id=\"$app\"] kill" >/dev/null
+  sleep 5
+done
